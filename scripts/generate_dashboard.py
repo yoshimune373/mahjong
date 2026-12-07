@@ -5,7 +5,7 @@
 
 使い方: python generate_dashboard.py <CSVフォルダ> <出力HTML>
 """
-import csv, json, os, glob, re, sys
+import csv, json, os, glob, re, sys, unicodedata
 from datetime import datetime, timezone, timedelta
 
 JST = timezone(timedelta(hours=9))
@@ -67,7 +67,9 @@ def parse_csv_file(filepath):
             'src': os.path.basename(filepath),
         }
         # 部屋名が入っていれば大会として別集計する（空なら通常の対局）
-        room = next((r.get('部屋名', '').strip() for r in date_rows if (r.get('部屋名') or '').strip()), '')
+        # 全角・半角の違いは同じ名前として扱う（NFKC: ２０２６→2026、ﾀｲｶｲ→タイカイ、全角スペース→半角）
+        room = next((unicodedata.normalize('NFKC', r['部屋名']).strip()
+                     for r in date_rows if (r.get('部屋名') or '').strip()), '')
         if room:
             sess['room'] = room
         sessions.append(sess)
