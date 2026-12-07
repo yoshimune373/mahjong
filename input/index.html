@@ -23,6 +23,7 @@ header{position:sticky;top:0;z-index:5;background:var(--felt);color:#fff;padding
 header .t{flex:1}
 header .d{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
 header .r{font-size:12px;opacity:.85}
+header .back{color:#fff;text-decoration:none;font-size:14px;font-weight:700;display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
 header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:10px;font:inherit;font-size:14px;padding:10px 12px;min-height:44px;cursor:pointer}
 .num{font-variant-numeric:tabular-nums}
 .grid{display:grid;grid-template-columns:64px repeat(4,minmax(0,1fr))}
@@ -53,7 +54,7 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
 .btn{flex:1;min-height:48px;border-radius:12px;border:1.5px solid var(--felt);background:#fff;color:var(--felt);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .btn.main{background:var(--felt);color:#fff}
 .btn.del{flex:0 0 56px;border-color:var(--neg);color:var(--neg)}
-.btn:focus-visible,header button:focus-visible{outline:3px solid #f2b13a;outline-offset:2px}
+.btn:focus-visible,header button:focus-visible,header .back:focus-visible{outline:3px solid #f2b13a;outline-offset:2px}
 .rules{margin:14px 12px 0;font-size:12px;color:var(--sub);line-height:1.7}
 /* 設定シート */
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
@@ -74,6 +75,7 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
 <body>
 <div class="app">
   <header>
+    <a class="back" href="../mahjong_dashboard.html" aria-label="成績ダッシュボードへ戻る">‹ 成績</a>
     <div class="t"><div class="d" id="hd-date"></div><div class="r" id="hd-room"></div></div>
     <button id="b-set" type="button">設定</button>
   </header>

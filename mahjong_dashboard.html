@@ -32,7 +32,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku
 .num{font-variant-numeric:tabular-nums;}
 .app{max-width:520px;margin:0 auto;background:var(--bg);min-height:100vh;}
 .top{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:0.5px solid var(--border);}
-.header{padding:14px 16px 6px;}
+.header{padding:14px 16px 6px;position:relative;}
+.add-btn{position:absolute;right:16px;top:14px;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:700;text-decoration:none;}
+.add-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 .header h1{font-size:19px;font-weight:700;letter-spacing:0.02em;}
 .header .meta{font-size:12px;color:var(--text2);margin-top:3px;}
 .tabs{display:flex;gap:6px;padding:8px 16px 10px;overflow-x:auto;scrollbar-width:none;}
@@ -174,6 +176,7 @@ details.more summary{font-size:12px;color:var(--text2);cursor:pointer;padding:6p
   <div class="top">
     <div class="header">
       <h1>🀄 麻雀スコア</h1>
+      <a class="add-btn" href="input/">＋ 対局入力</a>
       <div class="meta num">全73セッション · 2025/03/13 〜 2026/10/16</div>
       <div class="meta num" style="color:var(--text3);font-size:11px">更新 2026/10/16 22:37</div>
     </div>
