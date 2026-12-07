@@ -43,6 +43,9 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
 .in input{width:100%;border:0;outline:0;background:transparent;font:inherit;font-size:18px;text-align:right;padding:4px 0;font-variant-numeric:tabular-nums;color:var(--ink)}
 .in span{font-size:13px;color:var(--sub)}
 .sc{font-size:17px;font-weight:700;margin-top:3px;min-height:25px}
+.auto{width:100%;margin-top:4px;min-height:36px;border-radius:8px;border:1.5px dashed var(--felt);background:#e6f1ec;color:var(--felt);font:inherit;font-size:14px;font-weight:700;line-height:1.2;padding:3px 2px;cursor:pointer;white-space:nowrap}
+.auto small{display:block;font-size:10px;font-weight:600}
+.auto:focus-visible{outline:3px solid #f2b13a;outline-offset:1px}
 .pos{color:var(--pos)}.neg{color:var(--neg)}.zero{color:var(--sub)}
 .note{grid-column:1/-1;font-size:13px;padding:6px 10px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .note.warn{color:var(--warn)}.note.ok{color:var(--ok)}
@@ -182,9 +185,12 @@ function renderChips() {
   const ch = chipDiff(), filled = S.chips.every(v => v !== '');
   const total = S.chips.reduce((a, v) => a + (v === '' ? 0 : Number(v)), 0);
   const want = RULE.chipStart * 4;
+  // 3人入力済みなら、残り1人の枚数を自動計算するボタンを出す
+  const empty = onlyEmpty(S.chips), rest = want - total;
   $('chips').innerHTML = '<div class="lab">チップ<small>所持枚数</small></div>' +
     S.chips.map((v, i) => '<div class="cell"><div class="in"><input inputmode="numeric" data-chip="' + i + '" value="' + esc(v) + '" aria-label="' + esc(names()[i]) + 'のチップ所持枚数" placeholder="20"></div>' +
-      '<div class="sc num ' + cls(ch[i]) + '">' + (v === '' ? '' : fmt(ch[i])) + '</div></div>').join('') +
+      (i === empty && rest >= 0 ? autoBtn('chip:' + i, rest, rest + '枚') :
+      '<div class="sc num ' + cls(ch[i]) + '">' + (v === '' ? '' : fmt(ch[i])) + '</div>') + '</div>').join('') +
     (filled && total !== want ? '<div class="note warn">チップ合計が ' + total + ' 枚です（' + want + ' 枚になるはず）</div>' : '');
 }
 function renderRounds() {
@@ -211,11 +217,22 @@ function renderRounds() {
       });
       if (parts.length) note = '<div class="note">' + parts.join('') + '</div>';
     }
+    const empty = onlyEmpty(g.pt);
+    const rest = empty < 0 ? 0 : RULE.start * 4 / 100 - g.pt.reduce((a, v, j) => a + (j === empty ? 0 : Number(v) || 0), 0);
     return '<div class="sec"><div class="lab">' + (gi + 1) + '回戦</div>' +
       g.pt.map((v, i) => '<div class="cell"><div class="in"><input inputmode="numeric" data-pt="' + gi + ':' + i + '" value="' + esc(v) + '" aria-label="' + (gi + 1) + '回戦 ' + esc(nm[i]) + 'の点数（百点単位）"><span>00</span></div>' +
-        '<div class="sc num ' + (x.status === 'ok' ? cls(x.sc[i]) : '') + '">' + (x.status === 'ok' ? fmt(x.sc[i]) : '') + '</div></div>').join('') +
+        (i === empty ? autoBtn('pt:' + gi + ':' + i, rest, (rest * 100).toLocaleString()) :
+        '<div class="sc num ' + (x.status === 'ok' ? cls(x.sc[i]) : '') + '">' + (x.status === 'ok' ? fmt(x.sc[i]) : '') + '</div>') + '</div>').join('') +
       note + '</div>';
   }).join('');
+}
+// 4つのうち空欄がちょうど1つならその位置、それ以外は -1
+function onlyEmpty(arr) {
+  const e = arr.map((v, i) => v === '' || v === '-' ? i : -1).filter(i => i >= 0);
+  return e.length === 1 ? e[0] : -1;
+}
+function autoBtn(target, value, label) {
+  return '<button type="button" class="auto num" data-auto="' + target + '" data-val="' + value + '" aria-label="残りを自動入力：' + label + '"><small>自動入力</small>' + label + '</button>';
 }
 function tieGroups(pt) {
   const m = {};
@@ -248,6 +265,14 @@ document.addEventListener('change', e => {
   if (t.dataset.tobi) { const [gi, i] = t.dataset.tobi.split(':').map(Number); if (t.value === '') delete S.games[gi].tobi[i]; else S.games[gi].tobi[i] = Number(t.value); }
   else if (t.dataset.tie) { const grp = t.dataset.grp.split(',').map(Number), top = Number(t.value); S.games[Number(t.dataset.tie)].tie = [top].concat(grp.filter(j => j !== top)); }
   else return;
+  save(); render();
+});
+
+// 自動計算ボタン：残り1人の点数・チップを埋める
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-auto]'); if (!b) return;
+  const [kind, a, c] = b.dataset.auto.split(':'), v = b.dataset.val;
+  if (kind === 'pt') S.games[Number(a)].pt[Number(c)] = v; else S.chips[Number(a)] = v;
   save(); render();
 });
 
