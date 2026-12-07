@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>麻雀スコア入力</title>
+<style>
+/*
+VOICE: 卓の横でサッと使う道具。余計な飾りなし、数字が主役
+IDEA: 雀卓のフェルトの上に並ぶ点棒箱・点数表
+PICTURE: 4人×回戦の点数表そのもの（入力欄の下に計算済みスコア）
+COLOUR and TYPE: フェルトの深緑・象牙色の入力欄・朱色(マイナス)と群青(プラス)
+LAYOUT: 1カラム、上に合計、下に回戦行、最下部に固定ボタン
+*/
+:root{color-scheme:light;
+  --felt:#0e5a43;--felt2:#0a4734;--ivory:#fbf8ef;--paper:#f2efe6;--ink:#1b1d1a;--sub:#6a6c66;
+  --line:#d8d4c7;--pos:#1f55c4;--neg:#cc3b25;--warn:#b26a00;--ok:#16804f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;font-feature-settings:"palt";overflow-x:clip}
+.app{max-width:560px;margin:0 auto;min-height:100vh;background:var(--paper);padding-bottom:96px}
+header{position:sticky;top:0;z-index:5;background:var(--felt);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px}
+header .t{flex:1}
+header .d{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+header .r{font-size:12px;opacity:.85}
+header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:10px;font:inherit;font-size:14px;padding:10px 12px;min-height:44px;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:64px repeat(4,minmax(0,1fr))}
+.sum .c,.sum .h{background:var(--felt2);color:#fff;text-align:center;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.12);font-weight:700}
+.sum .h{font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.sum .nm{background:var(--felt);font-size:16px;padding:10px 2px}
+.sum .big{font-size:19px}
+.sum .rk{font-size:15px;letter-spacing:.12em}
+.sum .pay small{font-size:10px;margin-left:1px;opacity:.8}
+.sec{display:grid;grid-template-columns:64px repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);background:var(--ivory)}
+.lab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:700;color:var(--felt);font-size:14px;border-right:1px solid var(--line);padding:4px}
+.lab small{font-weight:500;color:var(--sub);font-size:11px}
+.cell{padding:6px 4px 4px;border-right:1px solid var(--line);text-align:center}
+.cell:last-child{border-right:0}
+.in{display:flex;align-items:baseline;justify-content:flex-end;gap:2px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+.in:focus-within{border-color:var(--felt);box-shadow:0 0 0 2px rgba(14,90,67,.25)}
+.in input{width:100%;border:0;outline:0;background:transparent;font:inherit;font-size:18px;text-align:right;padding:4px 0;font-variant-numeric:tabular-nums;color:var(--ink)}
+.in span{font-size:13px;color:var(--sub)}
+.sc{font-size:17px;font-weight:700;margin-top:3px;min-height:25px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.zero{color:var(--sub)}
+.note{grid-column:1/-1;font-size:13px;padding:6px 10px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.note.warn{color:var(--warn)}.note.ok{color:var(--ok)}
+.note select{font:inherit;font-size:16px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#fff;min-height:40px}
+.chips{background:#ece8dc}
+.chips .in input{font-size:17px}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(242,239,230,.96);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.foot .w{max-width:560px;margin:0 auto;display:flex;gap:8px}
+.btn{flex:1;min-height:48px;border-radius:12px;border:1.5px solid var(--felt);background:#fff;color:var(--felt);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.btn.main{background:var(--felt);color:#fff}
+.btn.del{flex:0 0 56px;border-color:var(--neg);color:var(--neg)}
+.btn:focus-visible,header button:focus-visible{outline:3px solid #f2b13a;outline-offset:2px}
+.rules{margin:14px 12px 0;font-size:12px;color:var(--sub);line-height:1.7}
+/* 設定シート */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
+.sheet.show{display:flex}
+.panel{background:var(--paper);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.panel h2{margin:0 0 12px;font-size:20px}
+.f{margin-bottom:14px}
+.f label{display:block;font-size:13px;font-weight:700;color:var(--felt);margin-bottom:4px}
+.f input,.f select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#fff;min-height:44px}
+.mem{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fixed{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.8}
+.fixed b{color:var(--felt)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="t"><div class="d" id="hd-date"></div><div class="r" id="hd-room"></div></div>
+    <button id="b-set" type="button">設定</button>
+  </header>
+
+  <div class="grid sum" id="sum"></div>
+  <div class="sec chips" id="chips"></div>
+  <div id="rounds"></div>
+
+  <p class="rules">ルール固定：25000点持ち・30000点返し／ウマ10-20／同点の折半なし／飛び賞10000点／テンゴ（1スコア=50P）／チップ1枚100P・20枚スタート（所持枚数で入力）。点数は100点単位で入力（「267」→26,700点）。</p>
+</div>
+
+<div class="foot"><div class="w">
+  <button class="btn del" id="b-del" type="button" aria-label="最後の回戦を削除">削除</button>
+  <button class="btn" id="b-csv" type="button">CSV出力</button>
+  <button class="btn main" id="b-add" type="button">＋ 回戦追加</button>
+</div></div>
+
+<div class="sheet" id="sheet"><div class="panel">
+  <h2>対局設定</h2>
+  <div class="f"><label for="s-date">日付</label><input type="date" id="s-date"></div>
+  <div class="f"><label for="s-room">部屋名（大会のときだけ入力）</label><input id="s-room" maxlength="20" placeholder="例：2026冬大会"></div>
+  <div class="f"><label>メンバー（左から順に表示）</label><div class="mem" id="s-mem"></div></div>
+  <div class="f"><label>ルール（固定）</label><div class="fixed">
+    4人麻雀／持ち点 <b>25000</b>／返し <b>30000</b>／ウマ <b>10-20</b><br>
+    同点時のウマオカ折半 <b>なし</b>／飛び賞 <b>10000点</b>／レート <b>テンゴ</b><br>
+    チップ単価 <b>100P</b>／入力 <b>所持枚数</b>／配布 <b>20枚</b></div></div>
+  <div style="display:flex;gap:8px">
+    <button class="btn" id="s-new" type="button">新しい対局</button>
+    <button class="btn main" id="s-ok" type="button">決定</button>
+  </div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+// ---------- ルール（固定） ----------
+const RULE = {start: 25000, back: 30000, uma: [10, -10, -20], oka: 20, tobi: 10, rate: 50, chipUnit: 100, chipStart: 20};
+const KNOWN = ['南','林','古川','熊坂','矢田','西村','鎌田','藤原','関河','脇川','谷垣','藤田','近藤','杉野','横山','佐藤健','佐藤裕'];
+const KEY = 'mj-input-v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const fmt = n => (n > 0 ? '+' : '') + n.toLocaleString();
+const cls = n => n > 0 ? 'pos' : n < 0 ? 'neg' : 'zero';
+
+// 1000点単位に丸める（五捨六入：百の位が5以下は切り捨て、6以上は切り上げ。マイナスも絶対値で）
+function thou(p) { const t = Math.floor((Math.floor(Math.abs(p) / 100) + 4) / 10); return p >= 0 ? t : -t; }
+
+// 1半荘の計算。pt: 4人の点数, tobi: {飛んだ人: 飛ばした人}, tie: 同点時に上位にする人の順（列番号の配列）
+function calcGame(pt, tobi, tie) {
+  const pri = i => tie && tie.includes(i) ? tie.indexOf(i) : 10 + i;
+  const order = [0,1,2,3].sort((a, b) => pt[b] - pt[a] || pri(a) - pri(b));
+  const sc = [0,0,0,0];
+  for (let k = 1; k < 4; k++) { const i = order[k]; sc[i] = thou(pt[i]) - RULE.back / 1000 + RULE.uma[k - 1]; }
+  Object.entries(tobi || {}).forEach(([b, by]) => { if (by !== '' && by != null) { sc[b] -= RULE.tobi; sc[by] += RULE.tobi; } });
+  const top = order[0]; sc[top] = 0; sc[top] = -sc.reduce((a, b) => a + b, 0); // トップは端数込みで残りを受け取る
+  const rank = [0,0,0,0]; order.forEach((i, k) => rank[i] = k + 1);
+  return {sc, rank, order};
+}
+window.__calcGame = calcGame; // 検証用
+
+// ---------- 状態 ----------
+let S;
+function blank() { return {date: today(), room: '', players: ['', '', '', ''], chips: ['', '', '', ''], games: [newGame()]}; }
+function newGame() { return {pt: ['', '', '', ''], tobi: {}, tie: null}; }
+function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.games) S = blank(); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+function ptOf(g) { return g.pt.map(v => v === '' || v === '-' ? null : Number(v) * 100); }
+function gameState(g) {
+  const pt = ptOf(g);
+  if (pt.some(v => v === null || isNaN(v))) return {status: 'empty', pt};
+  const total = pt.reduce((a, b) => a + b, 0);
+  if (total !== RULE.start * 4) return {status: 'bad', pt, total};
+  // 点数を直してプラスに戻った人の「飛ばした人」は無視する
+  const tobi = {};
+  Object.entries(g.tobi || {}).forEach(([b, by]) => { if (pt[b] < 0) tobi[b] = by; });
+  return Object.assign({status: 'ok', pt}, calcGame(pt, tobi, g.tie));
+}
+function chipDiff() { return S.chips.map(v => v === '' ? 0 : Number(v) - RULE.chipStart); }
+
+// ---------- 描画 ----------
+const names = () => S.players.map((p, i) => p || '未設定' + (i + 1));
+function render() {
+  $('hd-date').textContent = S.date.replace(/-/g, '/');
+  $('hd-room').textContent = S.room ? '部屋名：' + S.room : '通常対局';
+  renderSummary(); renderChips(); renderRounds();
+}
+function renderSummary() {
+  const st = S.games.map(gameState).filter(x => x.status === 'ok');
+  const rk = [0,1,2,3].map(() => [0,0,0,0]), sc = [0,0,0,0];
+  st.forEach(x => x.rank.forEach((r, i) => { rk[i][r - 1]++; sc[i] += x.sc[i]; }));
+  const ch = chipDiff();
+  const pay = sc.map((v, i) => v * RULE.rate + ch[i] * RULE.chipUnit);
+  const row = (h, cells, c) => '<div class="h">' + h + '</div>' + cells.map(v => '<div class="c ' + (c || '') + '">' + v + '</div>').join('');
+  $('sum').innerHTML =
+    '<div class="h nm"></div>' + names().map(n => '<div class="c nm">' + esc(n) + '</div>').join('') +
+    row('順位回数', rk.map(r => '<span class="rk num">' + r.join(' ') + '</span>')) +
+    row('スコア', sc.map(v => '<span class="big num">' + fmt(v) + '</span>')) +
+    row('チップ', ch.map(v => '<span class="num">' + fmt(v) + '</span>')) +
+    row('収支', pay.map(v => '<span class="big num">' + fmt(v) + '</span><small>P</small>'), 'pay');
+}
+function renderChips() {
+  const ch = chipDiff(), filled = S.chips.every(v => v !== '');
+  const total = S.chips.reduce((a, v) => a + (v === '' ? 0 : Number(v)), 0);
+  const want = RULE.chipStart * 4;
+  $('chips').innerHTML = '<div class="lab">チップ<small>所持枚数</small></div>' +
+    S.chips.map((v, i) => '<div class="cell"><div class="in"><input inputmode="numeric" data-chip="' + i + '" value="' + esc(v) + '" aria-label="' + esc(names()[i]) + 'のチップ所持枚数" placeholder="20"></div>' +
+      '<div class="sc num ' + cls(ch[i]) + '">' + (v === '' ? '' : fmt(ch[i])) + '</div></div>').join('') +
+    (filled && total !== want ? '<div class="note warn">チップ合計が ' + total + ' 枚です（' + want + ' 枚になるはず）</div>' : '');
+}
+function renderRounds() {
+  const nm = names();
+  $('rounds').innerHTML = S.games.map((g, gi) => {
+    const x = gameState(g);
+    let note = '';
+    if (x.status === 'bad') {
+      const rest = RULE.start * 4 - x.total;
+      note = '<div class="note warn">合計が ' + x.total.toLocaleString() + ' 点です（あと ' + fmt(rest) + ' 点）</div>';
+    } else if (x.status === 'ok') {
+      const parts = [];
+      x.pt.forEach((p, i) => {
+        if (p >= 0) return;
+        const v = g.tobi[i] ?? '';
+        parts.push('<span>' + esc(nm[i]) + 'を飛ばした人</span><select data-tobi="' + gi + ':' + i + '"><option value="">なし（飛び賞なし）</option>' +
+          nm.map((n, j) => j === i ? '' : '<option value="' + j + '"' + (String(v) === String(j) ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>');
+      });
+      const ties = tieGroups(x.pt);
+      ties.forEach(grp => {
+        const cur = g.tie && grp.includes(g.tie[0]) ? g.tie[0] : grp[0];
+        parts.push('<span>同点の上位</span><select data-tie="' + gi + '" data-grp="' + grp.join(',') + '">' +
+          grp.map(j => '<option value="' + j + '"' + (j === cur ? ' selected' : '') + '>' + esc(nm[j]) + '</option>').join('') + '</select>');
+      });
+      if (parts.length) note = '<div class="note">' + parts.join('') + '</div>';
+    }
+    return '<div class="sec"><div class="lab">' + (gi + 1) + '回戦</div>' +
+      g.pt.map((v, i) => '<div class="cell"><div class="in"><input inputmode="numeric" data-pt="' + gi + ':' + i + '" value="' + esc(v) + '" aria-label="' + (gi + 1) + '回戦 ' + esc(nm[i]) + 'の点数（百点単位）"><span>00</span></div>' +
+        '<div class="sc num ' + (x.status === 'ok' ? cls(x.sc[i]) : '') + '">' + (x.status === 'ok' ? fmt(x.sc[i]) : '') + '</div></div>').join('') +
+      note + '</div>';
+  }).join('');
+}
+function tieGroups(pt) {
+  const m = {};
+  pt.forEach((p, i) => (m[p] = m[p] || []).push(i));
+  return Object.values(m).filter(g => g.length > 1);
+}
+
+// 入力中は再描画でフォーカスが外れないよう、合計と計算結果だけ更新する
+function refreshKeepFocus() {
+  const a = document.activeElement, key = a && (a.dataset.pt ? 'pt:' + a.dataset.pt : a.dataset.chip ? 'chip:' + a.dataset.chip : null);
+  const pos = a && a.selectionStart;
+  render();
+  if (key) {
+    const [k, v] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    const el = document.querySelector('[data-' + k + '="' + v + '"]');
+    if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} }
+  }
+}
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  const clean = v => v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 5);
+  if (t.dataset.pt) { const [gi, i] = t.dataset.pt.split(':').map(Number); t.value = clean(t.value); S.games[gi].pt[i] = t.value; }
+  else if (t.dataset.chip) { t.value = t.value.replace(/\D/g, '').slice(0, 3); S.chips[Number(t.dataset.chip)] = t.value; }
+  else return;
+  save(); refreshKeepFocus();
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.tobi) { const [gi, i] = t.dataset.tobi.split(':').map(Number); if (t.value === '') delete S.games[gi].tobi[i]; else S.games[gi].tobi[i] = Number(t.value); }
+  else if (t.dataset.tie) { const grp = t.dataset.grp.split(',').map(Number), top = Number(t.value); S.games[Number(t.dataset.tie)].tie = [top].concat(grp.filter(j => j !== top)); }
+  else return;
+  save(); render();
+});
+
+// 新しい回戦を追加（前の回戦が未完成なら警告）
+$('b-add').onclick = () => {
+  const last = S.games[S.games.length - 1];
+  if (last && gameState(last).status !== 'ok') { toast('前の回戦の点数を入力してください'); return; }
+  S.games.push(newGame()); save(); render();
+  const el = document.querySelector('[data-pt="' + (S.games.length - 1) + ':0"]'); if (el) el.focus();
+};
+let delArmed = 0;
+$('b-del').onclick = () => {
+  if (S.games.length <= 1 && gameState(S.games[0]).status === 'empty') return;
+  if (Date.now() - delArmed > 3000) { delArmed = Date.now(); toast('もう一度押すと ' + S.games.length + '回戦を削除します'); return; }
+  delArmed = 0;
+  S.games.pop(); if (!S.games.length) S.games.push(newGame()); save(); render(); toast('削除しました');
+};
+
+// ---------- CSV ----------
+function buildCsv() {
+  const ok = S.games.map(gameState).filter(x => x.status === 'ok');
+  const ch = chipDiff(), nm = S.players;
+  const head = ['部屋名', '日付', '回戦数'];
+  nm.forEach(p => head.push(p + ' 点数', p + ' スコア ', p + ' チップ', p + ' 収支'));
+  const lines = [head.join(',')];
+  ok.forEach((x, k) => {
+    const r = [S.room.replace(/[,\r\n]/g, ' '), S.date.replace(/-/g, '/'), k + 1];
+    nm.forEach((p, i) => {
+      const chip = k === 0 ? ch[i] : null;
+      r.push(x.pt[i], x.sc[i].toFixed(1), chip === null ? '-' : chip, x.sc[i] * RULE.rate + (chip || 0) * RULE.chipUnit);
+    });
+    lines.push(r.join(','));
+  });
+  return {text: lines.join('\n') + '\n', n: ok.length};
+}
+function fileName() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '_' + p(d.getMinutes()) + '_' + p(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0') + '000';
+  return '麻雀スコア_' + S.players.join('_') + '_' + stamp + '.csv';
+}
+$('b-csv').onclick = async () => {
+  if (S.players.some(p => !p)) { toast('設定でメンバーを4人選んでください'); openSheet(); return; }
+  if (new Set(S.players).size < 4) { toast('メンバーが重複しています'); openSheet(); return; }
+  const {text, n} = buildCsv();
+  if (!n) { toast('完成した回戦がありません'); return; }
+  if (S.chips.some(v => v === '')) { toast('チップの所持枚数を入力してください'); return; }
+  const name = fileName(), file = new File([text], name, {type: 'text/csv'});
+  // スマホ：共有メニューから Google ドライブに直接保存できる
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file], title: name}); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast(n + '回戦分のCSVを保存しました');
+};
+
+// ---------- 設定シート ----------
+function openSheet() {
+  $('s-date').value = S.date; $('s-room').value = S.room;
+  const opts = sel => '<option value="">選択…</option>' + KNOWN.map(n => '<option' + (n === sel ? ' selected' : '') + '>' + esc(n) + '</option>').join('') +
+    (sel && !KNOWN.includes(sel) ? '<option selected>' + esc(sel) + '</option>' : '') + '<option value="__new">＋ 名前を入力</option>';
+  $('s-mem').innerHTML = S.players.map((p, i) => '<select data-mem="' + i + '" aria-label="' + (i + 1) + '人目">' + opts(p) + '</select>').join('');
+  $('sheet').classList.add('show');
+}
+$('s-mem').addEventListener('change', e => {
+  const t = e.target; if (t.value !== '__new') return;
+  const box = document.createElement('input'); box.placeholder = '名前'; box.maxLength = 6; box.dataset.mem = t.dataset.mem;
+  t.replaceWith(box); box.focus();
+});
+$('s-ok').onclick = () => {
+  S.date = $('s-date').value || today();
+  S.room = $('s-room').value.trim();
+  document.querySelectorAll('[data-mem]').forEach(el => { const v = el.value.trim(); S.players[Number(el.dataset.mem)] = v === '__new' ? '' : v; });
+  save(); render(); $('sheet').classList.remove('show');
+};
+let newArmed = 0;
+$('s-new').onclick = () => {
+  if (Date.now() - newArmed > 3000) { newArmed = Date.now(); toast('もう一度押すと入力内容を消して新しく始めます'); return; }
+  const keep = S.players; S = blank(); S.players = keep.slice(); save(); render(); openSheet(); toast('新しい対局を始めました');
+};
+$('b-set').onclick = openSheet;
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').classList.remove('show'); });
+
+let tt;
+function toast(m) { const el = $('toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2400); }
+
+load(); render();
+if (S.players.some(p => !p)) openSheet();
+}
+</script>
+</body>
+</html>
