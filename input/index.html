@@ -56,6 +56,8 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
 .foot .w{max-width:560px;margin:0 auto;display:flex;gap:8px}
 .btn{flex:1;min-height:48px;border-radius:12px;border:1.5px solid var(--felt);background:#fff;color:var(--felt);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .btn.main{background:var(--felt);color:#fff}
+.foot .keys{display:none}
+.foot.typing .keys{display:flex}.foot.typing .acts{display:none}
 .btn.del{flex:0 0 56px;border-color:var(--neg);color:var(--neg)}
 .btn:focus-visible,header button:focus-visible,header .back:focus-visible{outline:3px solid #f2b13a;outline-offset:2px}
 .rules{margin:14px 12px 0;font-size:12px;color:var(--sub);line-height:1.7}
@@ -90,10 +92,14 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
   <p class="rules">ルール固定：25000点持ち・30000点返し／ウマ10-20／同点の折半なし／飛び賞10000点／テンゴ（1スコア=50P）／チップ1枚100P・20枚スタート（所持枚数で入力）。点数は100点単位で入力（「267」→26,700点）。</p>
 </div>
 
-<div class="foot"><div class="w">
+<div class="foot" id="foot"><div class="w acts">
   <button class="btn del" id="b-del" type="button" aria-label="最後の回戦を削除">削除</button>
   <button class="btn" id="b-csv" type="button">CSV出力</button>
   <button class="btn main" id="b-add" type="button">＋ 回戦追加</button>
+</div><div class="w keys">
+  <button class="btn" id="k-sign" type="button">± マイナス</button>
+  <button class="btn" id="k-next" type="button">次の欄 ›</button>
+  <button class="btn main" id="k-done" type="button">完了</button>
 </div></div>
 
 <div class="sheet" id="sheet"><div class="panel">
@@ -158,7 +164,8 @@ function gameState(g) {
   Object.entries(g.tobi || {}).forEach(([b, by]) => { if (pt[b] < 0) tobi[b] = by; });
   return Object.assign({status: 'ok', pt}, calcGame(pt, tobi, g.tie));
 }
-function chipDiff() { return S.chips.map(v => v === '' ? 0 : Number(v) - RULE.chipStart); }
+const blankV = v => v === '' || v === '-';
+function chipDiff() { return S.chips.map(v => blankV(v) ? 0 : Number(v) - RULE.chipStart); }
 
 // ---------- 描画 ----------
 const names = () => S.players.map((p, i) => p || '未設定' + (i + 1));
@@ -182,15 +189,15 @@ function renderSummary() {
     row('収支', pay.map(v => '<span class="big num">' + fmt(v) + '</span><small>P</small>'), 'pay');
 }
 function renderChips() {
-  const ch = chipDiff(), filled = S.chips.every(v => v !== '');
-  const total = S.chips.reduce((a, v) => a + (v === '' ? 0 : Number(v)), 0);
+  const ch = chipDiff(), filled = S.chips.every(v => !blankV(v));
+  const total = S.chips.reduce((a, v) => a + (blankV(v) ? 0 : Number(v)), 0);
   const want = RULE.chipStart * 4;
   // 3人入力済みなら、残り1人の枚数を自動計算するボタンを出す
   const empty = onlyEmpty(S.chips), rest = want - total;
   $('chips').innerHTML = '<div class="lab">チップ<small>所持枚数</small></div>' +
     S.chips.map((v, i) => '<div class="cell"><div class="in"><input inputmode="numeric" data-chip="' + i + '" value="' + esc(v) + '" aria-label="' + esc(names()[i]) + 'のチップ所持枚数" placeholder="20"></div>' +
-      (i === empty && rest >= 0 ? autoBtn('chip:' + i, rest, rest + '枚') :
-      '<div class="sc num ' + cls(ch[i]) + '">' + (v === '' ? '' : fmt(ch[i])) + '</div>') + '</div>').join('') +
+      (i === empty ? autoBtn('chip:' + i, rest, rest + '枚') :
+      '<div class="sc num ' + cls(ch[i]) + '">' + (blankV(v) ? '' : fmt(ch[i])) + '</div>') + '</div>').join('') +
     (filled && total !== want ? '<div class="note warn">チップ合計が ' + total + ' 枚です（' + want + ' 枚になるはず）</div>' : '');
 }
 function renderRounds() {
@@ -256,7 +263,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   const clean = v => v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 5);
   if (t.dataset.pt) { const [gi, i] = t.dataset.pt.split(':').map(Number); t.value = clean(t.value); S.games[gi].pt[i] = t.value; }
-  else if (t.dataset.chip) { t.value = t.value.replace(/\D/g, '').slice(0, 3); S.chips[Number(t.dataset.chip)] = t.value; }
+  else if (t.dataset.chip) { t.value = clean(t.value).slice(0, 4); S.chips[Number(t.dataset.chip)] = t.value; }
   else return;
   save(); refreshKeepFocus();
 });
@@ -275,6 +282,31 @@ document.addEventListener('click', e => {
   if (kind === 'pt') S.games[Number(a)].pt[Number(c)] = v; else S.chips[Number(a)] = v;
   save(); render();
 });
+
+// 入力中キーバー：スマホの数字キーボードにはマイナスが無いので、± ボタンで符号を切り替える
+const isNumInput = el => el && el.tagName === 'INPUT' && (el.dataset.pt || el.dataset.chip);
+let lastInput = null;
+document.addEventListener('focusin', e => { if (isNumInput(e.target)) { lastInput = e.target; $('foot').classList.add('typing'); } });
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (!isNumInput(document.activeElement)) $('foot').classList.remove('typing');
+}, 120));
+// キーバーを押してもキーボードが閉じないよう、フォーカスを奪わない
+$('foot').addEventListener('pointerdown', e => { if (e.target.closest('.keys')) e.preventDefault(); });
+const curInput = () => isNumInput(document.activeElement) ? document.activeElement : lastInput && document.querySelector('[data-' + (lastInput.dataset.pt ? 'pt="' + lastInput.dataset.pt : 'chip="' + lastInput.dataset.chip) + '"]');
+$('k-sign').onclick = () => {
+  const el = curInput(); if (!el) return;
+  el.focus();
+  el.value = el.value.startsWith('-') ? el.value.slice(1) : '-' + el.value;
+  el.dispatchEvent(new Event('input', {bubbles: true}));
+  const now = curInput(); if (now) { const n = now.value.length; try { now.setSelectionRange(n, n); } catch (e) {} }
+};
+$('k-next').onclick = () => {
+  const el = curInput(); if (!el) return;
+  const all = [...document.querySelectorAll('input[data-chip], input[data-pt]')];
+  const next = all[all.indexOf(el) + 1];
+  if (next) { next.focus(); next.select(); } else el.blur();
+};
+$('k-done').onclick = () => { const el = curInput(); if (el) el.blur(); $('foot').classList.remove('typing'); };
 
 // 新しい回戦を追加（前の回戦が未完成なら警告）
 $('b-add').onclick = () => {
@@ -318,7 +350,7 @@ $('b-csv').onclick = async () => {
   if (new Set(S.players).size < 4) { toast('メンバーが重複しています'); openSheet(); return; }
   const {text, n} = buildCsv();
   if (!n) { toast('完成した回戦がありません'); return; }
-  if (S.chips.some(v => v === '')) { toast('チップの所持枚数を入力してください'); return; }
+  if (S.chips.some(blankV)) { toast('チップの所持枚数を入力してください'); return; }
   const name = fileName(), file = new File([text], name, {type: 'text/csv'});
   // スマホ：共有メニューから Google ドライブに直接保存できる
   if (navigator.canShare && navigator.canShare({files: [file]})) {
