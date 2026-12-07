@@ -59,13 +59,18 @@ def parse_csv_file(filepath):
                 g['pay'].append(_num(row.get(c.get('pay', '')), int) or 0)
                 chips[i] += _num(row.get(c.get('chip', '')), int) or 0
             games.append(g)
-        sessions.append({
+        sess = {
             'date': date,
             'players': players[:],
             'games': games,
             'chips': chips,
             'src': os.path.basename(filepath),
-        })
+        }
+        # 部屋名が入っていれば大会として別集計する（空なら通常の対局）
+        room = next((r.get('部屋名', '').strip() for r in date_rows if (r.get('部屋名') or '').strip()), '')
+        if room:
+            sess['room'] = room
+        sessions.append(sess)
     return sessions
 
 
@@ -350,6 +355,7 @@ details.more summary{font-size:12px;color:var(--text2);cursor:pointer;padding:6p
       <button class="tab" data-page="yearly">年度別</button>
       <button class="tab" data-page="aisho">相性</button>
       <button class="tab" data-page="history">履歴</button>
+      <button class="tab hidden" data-page="taikai">🏆 大会</button>
     </div>
   </div>
   <div class="content">
@@ -433,6 +439,13 @@ details.more summary{font-size:12px;color:var(--text2);cursor:pointer;padding:6p
 
     <div id="page-history" class="page">
       <div class="section"><div class="section-title">対戦履歴（新しい順）</div><div class="list" id="history-list"></div></div>
+    </div>
+
+    <div id="page-taikai" class="page">
+      <div class="section" id="taikai-pick-wrap"><div class="period" id="taikai-pick"></div></div>
+      <div class="section"><div class="section-title"><span id="taikai-title"></span><span class="hint">収支（チップ込み）順</span></div><div class="list" id="taikai-list"></div>
+        <p class="note">アプリで部屋名を入れた対局を大会として集計しています。通常のランキングにも含まれます。</p></div>
+      <div class="section"><div class="section-title">卓ごとの結果</div><div class="list" id="taikai-tables"></div></div>
     </div>
   </div>
 </div>
@@ -548,7 +561,7 @@ function showPage(name) {
   const tab = document.querySelector('.tab[data-page="' + name + '"]');
   if (tab) tab.scrollIntoView({block: 'nearest', inline: 'nearest'});
   if (name === 'player') renderPlayer();
-  const fn = {recent: renderRecent, trend: renderTrend, stats: renderStats, yearly: renderYearly, aisho: renderAisho, history: renderHistory}[name];
+  const fn = {recent: renderRecent, trend: renderTrend, stats: renderStats, yearly: renderYearly, aisho: renderAisho, history: renderHistory, taikai: renderTaikai}[name];
   if (fn && !rendered[name]) { fn(); rendered[name] = true; }
   if (name !== 'player') history.replaceState(null, '', location.pathname + location.search);
   window.scrollTo(0, 0);
@@ -1118,6 +1131,57 @@ function renderHistory() {
           '<span class="num ' + cls(pay) + '" style="font-weight:700;text-align:right;min-width:72px">' + yen(pay) + '円</span></div>';
       }).join('') + '</div></div>';
   }).join('');
+}
+
+// ---------- 大会（部屋名ごとの集計） ----------
+const TAIKAI = (() => {
+  const m = new Map();
+  DATA.forEach((s, si) => { if (s.room) { if (!m.has(s.room)) m.set(s.room, []); m.get(s.room).push(si); } });
+  // 新しい大会が先頭
+  return [...m.entries()].map(([room, sis]) => ({room, sis, last: DATA[sis[sis.length - 1]].date}))
+    .sort((a, b) => a.last < b.last ? 1 : a.last > b.last ? -1 : 0);
+})();
+if (TAIKAI.length) document.querySelector('.tab[data-page="taikai"]').classList.remove('hidden');
+let taikaiSel = 0;
+
+function renderTaikai() {
+  const pick = document.getElementById('taikai-pick');
+  document.getElementById('taikai-pick-wrap').classList.toggle('hidden', TAIKAI.length < 2);
+  pick.innerHTML = TAIKAI.map((t, i) => '<button data-i="' + i + '" class="' + (i === taikaiSel ? 'on' : '') + '">' + esc(t.room) + '</button>').join('');
+  pick.onclick = e => { const b = e.target.closest('button'); if (b) { taikaiSel = Number(b.dataset.i); renderTaikai(); } };
+  const t = TAIKAI[taikaiSel];
+  if (!t) return;
+  const dates = [...new Set(t.sis.map(si => DATA[si].date))];
+  document.getElementById('taikai-title').textContent = t.room + '（' + dates.join('・') + '）';
+
+  // 参加者ごとに半荘明細を集める
+  const by = {};
+  t.sis.forEach(si => sessionGames(si).forEach(g => (by[g.p] || (by[g.p] = [])).push(g)));
+  const rows = Object.keys(by).map(p => Object.assign({p, tables: new Set(by[p].map(g => g.si)).size}, summarize(by[p])))
+    .sort((a, b) => b.pay - a.pay || a.avg - b.avg);
+  document.getElementById('taikai-list').innerHTML = rows.map((r, i) =>
+    '<div class="row click" data-player="' + esc(r.p) + '">' + rankNum(i) + avatar(r.p) +
+    '<div class="info"><div class="name">' + esc(r.p) + '</div><div class="sub num">' + r.tables + '卓 · ' + r.n + '半荘 · 平均' + r.avg.toFixed(2) + '着 · トップ' + r.rk[1] + '回</div></div>' +
+    '<div class="right"><div class="amount num ' + cls(r.pay) + '">' + yen(r.pay) + '<small>円</small></div>' + chipPill(r.chip) + '</div></div>'
+  ).join('');
+
+  document.getElementById('taikai-tables').innerHTML = t.sis.map((si, k) => {
+    const s = DATA[si];
+    const order = s.players.map((p, i) => i).sort((a, b) => s.pay[b] - s.pay[a]);
+    return '<div class="history-card"><div class="history-header"><span class="d num">' + s.date + '</span><span class="g">' + s.games.length + '半荘</span></div><div class="history-body">' +
+      order.map((i, j) => {
+        const p = s.players[i];
+        return '<div class="history-row"><span class="plink" data-player="' + esc(p) + '" style="color:' + col(p) + ';font-weight:700">' + (j + 1) + '. ' + esc(p) + '</span>' +
+          '<span class="s num">スコア ' + sgn(s.sc[i]) + ' · チップ ' + sgn(s.chips[i]) + '</span>' +
+          '<span class="num ' + cls(s.pay[i]) + '" style="font-weight:700;text-align:right;min-width:72px">' + yen(s.pay[i]) + '円</span></div>';
+      }).join('') + '</div></div>';
+  }).join('');
+}
+// セッション1つ分の半荘明細（プレイヤー名付き）
+function sessionGames(si) {
+  const out = [];
+  DATA[si].players.forEach(p => P[p].games.forEach(g => { if (g.si === si) out.push(Object.assign({p}, g)); }));
+  return out;
 }
 
 renderRanking();
