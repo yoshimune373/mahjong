@@ -47,6 +47,10 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
 .camrow.unsure .in{border-color:var(--warn);background:#fff7e8}
 .cammsg{font-size:13px;margin:4px 0 12px;line-height:1.6}
 .cammsg.warn{color:var(--warn)}.cammsg.ok{color:var(--ok)}
+.camwho{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.camwho label{font-weight:700;color:var(--felt);font-size:14px;white-space:nowrap}
+.camwho select{flex:1;font:inherit;font-size:16px;font-weight:700;padding:8px;border-radius:10px;border:1.5px solid var(--felt);background:#fff;min-height:44px}
+.camhint{font-size:12px;color:var(--sub);margin:0 0 10px;line-height:1.5}
 .campic{width:100%;border-radius:10px;margin-bottom:10px;display:block;background:#000}
 .cell{padding:6px 4px 4px;border-right:1px solid var(--line);text-align:center}
 .cell:last-child{border-right:0}
@@ -458,7 +462,11 @@ function openCamSheet(res) {
     $('cam-rows').innerHTML = ''; $('cam-ok').disabled = true;
   } else {
     $('cam-ok').disabled = false;
-    $('cam-rows').innerHTML = POS.map(([key, where, role], k) => {
+    $('cam-rows').innerHTML =
+      '<div class="camwho"><label for="cam-who">撮った人</label><select id="cam-who">' +
+      nm.map((n, i) => '<option value="' + i + '"' + (seat[0] === i ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></div>' +
+      '<p class="camhint">撮った人を選ぶと、下家・対面・上家はメンバーの並び順で決まります。違うときは各行で直してください。</p>' +
+      POS.map(([key, where, role], k) => {
       const r = res[key];
       return '<div class="camrow' + (r.unsure ? ' unsure' : '') + '"><div class="pos">' + where + '<small>' + role + '</small></div>' +
         '<div class="in"><input inputmode="numeric" data-camv="' + k + '" value="' + (r.value ?? '') + '" aria-label="' + where + 'の点数（百点単位）"><span>00</span></div>' +
@@ -483,7 +491,17 @@ $('cam-rows').addEventListener('input', e => {
   if (e.target.dataset.camv !== undefined) e.target.value = e.target.value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 5);
   camCheck();
 });
-$('cam-rows').addEventListener('change', camCheck);
+$('cam-rows').addEventListener('change', e => {
+  const sel = [...document.querySelectorAll('[data-cams]')];
+  if (e.target.id === 'cam-who') {
+    // メンバーの並び順＝座り順（反時計回り）として、撮った人から 下家→対面→上家 を決める
+    const c = Number(e.target.value);
+    sel.forEach((el, k) => { el.value = String((c + k) % 4); });
+  } else if (e.target.dataset.cams === '0') {
+    $('cam-who').value = e.target.value;
+  }
+  camCheck();
+});
 $('cam-ok').onclick = () => {
   if (!camCheck()) return;
   const v = camVals(), seats = [...document.querySelectorAll('[data-cams]')].map(el => Number(el.value));
