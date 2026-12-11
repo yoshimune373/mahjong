@@ -86,6 +86,10 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
 .f label{display:block;font-size:13px;font-weight:700;color:var(--felt);margin-bottom:4px}
 .f input,.f select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#fff;min-height:44px}
 .mem{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.memi{display:flex;flex-direction:column;gap:3px;min-width:0}
+.memi .seat{font-size:13px;font-weight:700;color:var(--felt)}
+.memi .seat small{font-weight:500;color:var(--sub);font-size:11px;margin-left:5px}
+.memi select,.memi input{width:100%}
 .fixed{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.8}
 .fixed b{color:var(--felt)}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
@@ -122,13 +126,14 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
   <h2>対局設定</h2>
   <div class="f"><label for="s-date">日付</label><input type="date" id="s-date"></div>
   <div class="f"><label for="s-room">部屋名（大会のときだけ入力）</label><input id="s-room" maxlength="20" placeholder="例：2026冬大会"></div>
-  <div class="f"><label>メンバー（左から順に表示）</label><div class="mem" id="s-mem"></div></div>
+  <div class="f"><label>メンバー（座っている席で選ぶ）</label><div class="mem" id="s-mem"></div></div>
   <div class="f"><label>ルール（固定）</label><div class="fixed">
     4人麻雀／持ち点 <b>25000</b>／返し <b>30000</b>／ウマ <b>10-20</b><br>
     同点時のウマオカ折半 <b>なし</b>／飛び賞 <b>10000点</b>／レート <b>テンゴ</b><br>
     チップ単価 <b>100P</b>／入力 <b>所持枚数</b>／配布 <b>20枚</b></div></div>
   <div style="display:flex;gap:8px">
     <button class="btn" id="s-new" type="button">新しい対局</button>
+    <button class="btn" id="s-prev" type="button" hidden>前回の対局に戻す</button>
     <button class="btn main" id="s-ok" type="button">決定</button>
   </div>
 </div></div>
@@ -179,8 +184,18 @@ window.__calcGame = calcGame; // 検証用
 let S;
 function blank() { return {date: today(), room: '', players: ['', '', '', ''], chips: ['', '', '', ''], games: [newGame()]}; }
 function newGame() { return {pt: ['', '', '', ''], tobi: {}, tie: null}; }
-function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || !S.games) S = blank(); }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const PREV = 'mj-input-prev', FRESH_H = 6;
+function hasInput(s) { return s.players.some(Boolean) || s.chips.some(Boolean) || s.games.some(g => g.pt.some(Boolean)); }
+function load() {
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+  if (!S || !S.games) { S = blank(); return; }
+  // 最後の入力から時間がたっていたら、まっさらな対局で始める（前回分は「前回の対局に戻す」で戻せる）
+  if (hasInput(S) && !(S.saved && Date.now() - S.saved < FRESH_H * 3600e3)) {
+    try { localStorage.setItem(PREV, JSON.stringify(S)); } catch (e) {}
+    S = blank(); save();
+  }
+}
+function save() { S.saved = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 function ptOf(g) { return g.pt.map(v => v === '' || v === '-' ? null : Number(v) * 100); }
 function gameState(g) {
@@ -398,9 +413,18 @@ function openSheet() {
   $('s-date').value = S.date; $('s-room').value = S.room;
   const opts = sel => '<option value="">選択…</option>' + KNOWN.map(n => '<option' + (n === sel ? ' selected' : '') + '>' + esc(n) + '</option>').join('') +
     (sel && !KNOWN.includes(sel) ? '<option selected>' + esc(sel) + '</option>' : '') + '<option value="__new">＋ 名前を入力</option>';
-  $('s-mem').innerHTML = S.players.map((p, i) => '<select data-mem="' + i + '" aria-label="' + (i + 1) + '人目">' + opts(p) + '</select>').join('');
+  const SEAT = [['自分', '写真を撮る人'], ['下家', '自分の右'], ['対面', '自分の向かい'], ['上家', '自分の左']];
+  $('s-mem').innerHTML = S.players.map((p, i) => '<div class="memi"><span class="seat">' + SEAT[i][0] + '<small>' + SEAT[i][1] + '</small></span>' +
+    '<select data-mem="' + i + '" aria-label="' + SEAT[i][0] + '（' + SEAT[i][1] + '）">' + opts(p) + '</select></div>').join('');
+  $('s-prev').hidden = !localStorage.getItem(PREV);
   $('sheet').classList.add('show');
 }
+$('s-prev').onclick = () => {
+  let p = null; try { p = JSON.parse(localStorage.getItem(PREV)); } catch (e) {}
+  if (!p || !p.games) { toast('前回の対局はありません'); return; }
+  if (hasInput(S)) try { localStorage.setItem(PREV, JSON.stringify(S)); } catch (e) {} else localStorage.removeItem(PREV);
+  S = p; save(); render(); $('sheet').classList.remove('show'); toast('前回の対局に戻しました');
+};
 $('s-mem').addEventListener('change', e => {
   const t = e.target; if (t.value !== '__new') return;
   const box = document.createElement('input'); box.placeholder = '名前'; box.maxLength = 6; box.dataset.mem = t.dataset.mem;
@@ -415,7 +439,8 @@ $('s-ok').onclick = () => {
 let newArmed = 0;
 $('s-new').onclick = () => {
   if (Date.now() - newArmed > 3000) { newArmed = Date.now(); toast('もう一度押すと入力内容を消して新しく始めます'); return; }
-  const keep = S.players; S = blank(); S.players = keep.slice(); save(); render(); openSheet(); toast('新しい対局を始めました');
+  if (hasInput(S)) try { localStorage.setItem(PREV, JSON.stringify(S)); } catch (e) {}
+  S = blank(); save(); render(); openSheet(); toast('新しい対局を始めました');
 };
 // ---------- 写真から読み取り（全自動卓の点数表示） ----------
 // 表示部の位置：中央の大きい数字=撮った人、右=下家、上=対面、左=上家
