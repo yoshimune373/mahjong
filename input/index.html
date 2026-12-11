@@ -36,6 +36,18 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
 .sec{display:grid;grid-template-columns:64px repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);background:var(--ivory)}
 .lab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:700;color:var(--felt);font-size:14px;border-right:1px solid var(--line);padding:4px}
 .lab small{font-weight:500;color:var(--sub);font-size:11px}
+.cam{margin-top:4px;min-height:36px;width:52px;border-radius:8px;border:1.5px solid var(--felt);background:#fff;color:var(--felt);font:inherit;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:3px}
+.cam svg{width:15px;height:15px}
+.cam:focus-visible{outline:3px solid #f2b13a;outline-offset:1px}
+.camrow{display:grid;grid-template-columns:5.2em minmax(0,1fr) minmax(0,1.1fr);gap:8px;align-items:center;margin-bottom:8px}
+.camrow .pos{font-size:13px;font-weight:700;color:var(--felt);line-height:1.3}
+.camrow .pos small{display:block;font-weight:500;color:var(--sub);font-size:11px}
+.camrow .in input{font-size:18px}
+.camrow select{width:100%;font:inherit;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:#fff;min-height:44px}
+.camrow.unsure .in{border-color:var(--warn);background:#fff7e8}
+.cammsg{font-size:13px;margin:4px 0 12px;line-height:1.6}
+.cammsg.warn{color:var(--warn)}.cammsg.ok{color:var(--ok)}
+.campic{width:100%;border-radius:10px;margin-bottom:10px;display:block;background:#000}
 .cell{padding:6px 4px 4px;border-right:1px solid var(--line);text-align:center}
 .cell:last-child{border-right:0}
 .in{display:flex;align-items:baseline;justify-content:flex-end;gap:2px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 6px}
@@ -89,7 +101,7 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
   <div class="sec chips" id="chips"></div>
   <div id="rounds"></div>
 
-  <p class="rules">ルール固定：25000点持ち・30000点返し／ウマ10-20／同点の折半なし／飛び賞10000点／テンゴ（1スコア=50P）／チップ1枚100P・20枚スタート（所持枚数で入力）。点数は100点単位で入力（「267」→26,700点）。</p>
+  <p class="rules">ルール固定：25000点持ち・30000点返し／ウマ10-20／同点の折半なし／飛び賞10000点／テンゴ（1スコア=50P）／チップ1枚100P・20枚スタート（所持枚数で入力）。点数は100点単位で入力（「267」→26,700点）。各回戦の「写真」ボタンで、全自動卓の点数表示を撮ると4人分を読み取れます（表示部全体を正面から）。</p>
 </div>
 
 <div class="foot" id="foot"><div class="w acts">
@@ -116,7 +128,20 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
     <button class="btn main" id="s-ok" type="button">決定</button>
   </div>
 </div></div>
+<div class="sheet" id="cam-sheet"><div class="panel">
+  <h2 id="cam-title">写真から読み取り</h2>
+  <canvas class="campic" id="cam-pic" aria-label="撮影した点数表示（読み取った場所を枠で表示）"></canvas>
+  <p class="cammsg" id="cam-msg"></p>
+  <div id="cam-rows"></div>
+  <div style="display:flex;gap:8px;margin-top:6px">
+    <button class="btn" id="cam-retry" type="button">撮り直す</button>
+    <button class="btn" id="cam-cancel" type="button">やめる</button>
+    <button class="btn main" id="cam-ok" type="button">入力する</button>
+  </div>
+</div></div>
+<input type="file" id="cam-file" accept="image/*" capture="environment" hidden>
 <div class="toast" id="toast"></div>
+<script src="amos.js"></script>
 
 <script>
 {
@@ -226,7 +251,9 @@ function renderRounds() {
     }
     const empty = onlyEmpty(g.pt);
     const rest = empty < 0 ? 0 : RULE.start * 4 / 100 - g.pt.reduce((a, v, j) => a + (j === empty ? 0 : Number(v) || 0), 0);
-    return '<div class="sec"><div class="lab">' + (gi + 1) + '回戦</div>' +
+    return '<div class="sec"><div class="lab">' + (gi + 1) + '回戦' +
+      '<button type="button" class="cam" data-cam="' + gi + '" aria-label="' + (gi + 1) + '回戦の点数を写真から読み取る">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>写真</button></div>' +
       g.pt.map((v, i) => '<div class="cell"><div class="in"><input inputmode="numeric" data-pt="' + gi + ':' + i + '" value="' + esc(v) + '" aria-label="' + (gi + 1) + '回戦 ' + esc(nm[i]) + 'の点数（百点単位）"><span>00</span></div>' +
         (i === empty ? autoBtn('pt:' + gi + ':' + i, rest, (rest * 100).toLocaleString()) :
         '<div class="sc num ' + (x.status === 'ok' ? cls(x.sc[i]) : '') + '">' + (x.status === 'ok' ? fmt(x.sc[i]) : '') + '</div>') + '</div>').join('') +
@@ -386,6 +413,90 @@ $('s-new').onclick = () => {
   if (Date.now() - newArmed > 3000) { newArmed = Date.now(); toast('もう一度押すと入力内容を消して新しく始めます'); return; }
   const keep = S.players; S = blank(); S.players = keep.slice(); save(); render(); openSheet(); toast('新しい対局を始めました');
 };
+// ---------- 写真から読み取り（全自動卓の点数表示） ----------
+// 表示部の位置：中央の大きい数字=撮った人、右=下家、上=対面、左=上家
+const POS = [['self', '中央（大）', '撮った人'], ['right', '右', '下家'], ['top', '上', '対面'], ['left', '左', '上家']];
+let camGame = 0, camRead = null;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cam]'); if (!b) return;
+  if (S.players.some(p => !p)) { toast('先に設定でメンバーを4人選んでください'); openSheet(); return; }
+  camGame = Number(b.dataset.cam);
+  $('cam-file').value = ''; $('cam-file').click();
+});
+$('cam-file').addEventListener('change', async () => {
+  const f = $('cam-file').files[0]; if (!f) return;
+  toast('読み取り中…');
+  const url = URL.createObjectURL(f), img = new Image();
+  try { img.src = url; await img.decode(); } catch (e) { toast('写真を開けませんでした'); URL.revokeObjectURL(url); return; }
+  await new Promise(r => setTimeout(r, 30)); // 「読み取り中」を先に表示する
+  let res;
+  try { res = window.readAmos(img); } catch (e) { res = {ok: false, reason: '読み取りでエラーが起きました'}; }
+  drawCamPic(img, res);
+  URL.revokeObjectURL(url);
+  camRead = res;
+  openCamSheet(res);
+});
+function drawCamPic(img, res) {
+  const c = $('cam-pic'), w = 640, h = Math.round(img.naturalHeight * w / img.naturalWidth);
+  c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+  if (!res.ok) return;
+  const k = w / img.naturalWidth;
+  x.lineWidth = 3; x.strokeStyle = '#2bd37a';
+  POS.forEach(([key]) => { const b = res[key].box; x.strokeRect(b.x * k - 4, b.y * k - 4, b.w * k + 8, b.h * k + 8); });
+}
+function seatMap() {
+  // 席の割り当て（POS の順に、列番号）。前回の割り当てを覚えておく
+  const s = Array.isArray(S.seat) && S.seat.length === 4 && new Set(S.seat).size === 4 ? S.seat : [0, 1, 2, 3];
+  return s.slice();
+}
+function openCamSheet(res) {
+  $('cam-title').textContent = (camGame + 1) + '回戦：写真から読み取り';
+  const msg = $('cam-msg'), nm = names(), seat = seatMap();
+  if (!res.ok) {
+    msg.className = 'cammsg warn'; msg.textContent = res.reason;
+    $('cam-rows').innerHTML = ''; $('cam-ok').disabled = true;
+  } else {
+    $('cam-ok').disabled = false;
+    $('cam-rows').innerHTML = POS.map(([key, where, role], k) => {
+      const r = res[key];
+      return '<div class="camrow' + (r.unsure ? ' unsure' : '') + '"><div class="pos">' + where + '<small>' + role + '</small></div>' +
+        '<div class="in"><input inputmode="numeric" data-camv="' + k + '" value="' + (r.value ?? '') + '" aria-label="' + where + 'の点数（百点単位）"><span>00</span></div>' +
+        '<select data-cams="' + k + '" aria-label="' + where + 'に座っている人">' + nm.map((n, i) => '<option value="' + i + '"' + (seat[k] === i ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></div>';
+    }).join('');
+    camCheck();
+  }
+  $('cam-sheet').classList.add('show');
+}
+function camVals() { return [...document.querySelectorAll('[data-camv]')].map(el => el.value.trim()); }
+function camCheck() {
+  const msg = $('cam-msg'), v = camVals(), seats = [...document.querySelectorAll('[data-cams]')].map(el => Number(el.value));
+  const total = v.reduce((a, x) => a + (Number(x) || 0), 0) * 100;
+  if (new Set(seats).size < 4) { msg.className = 'cammsg warn'; msg.textContent = '同じ人が2つの席に選ばれています。座っている人を選び直してください。'; return false; }
+  if (v.some(x => x === '' || x === '-' || isNaN(Number(x)))) { msg.className = 'cammsg warn'; msg.textContent = '読み取れなかった数字があります。直接入力してください。'; return false; }
+  const unsure = camRead && camRead.ok && POS.some(([k]) => camRead[k].unsure);
+  if (total !== RULE.start * 4) { msg.className = 'cammsg warn'; msg.textContent = '合計が ' + total.toLocaleString() + ' 点です（100,000点になるはず）。写真と見比べて直してください。'; }
+  else { msg.className = 'cammsg ok'; msg.textContent = '合計 100,000 点で一致しました。' + (unsure ? 'オレンジの欄は自信が低いので、写真と見比べてください。' : '席と点数を確かめて「入力する」を押してください。'); }
+  return true;
+}
+$('cam-rows').addEventListener('input', e => {
+  if (e.target.dataset.camv !== undefined) e.target.value = e.target.value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 5);
+  camCheck();
+});
+$('cam-rows').addEventListener('change', camCheck);
+$('cam-ok').onclick = () => {
+  if (!camCheck()) return;
+  const v = camVals(), seats = [...document.querySelectorAll('[data-cams]')].map(el => Number(el.value));
+  const g = S.games[camGame]; if (!g) return;
+  seats.forEach((col, k) => { g.pt[col] = v[k]; });
+  S.seat = seats;
+  save(); render(); $('cam-sheet').classList.remove('show');
+  toast((camGame + 1) + '回戦に入力しました');
+};
+$('cam-cancel').onclick = () => $('cam-sheet').classList.remove('show');
+$('cam-retry').onclick = () => { $('cam-sheet').classList.remove('show'); $('cam-file').value = ''; $('cam-file').click(); };
+$('cam-sheet').addEventListener('click', e => { if (e.target.id === 'cam-sheet') $('cam-sheet').classList.remove('show'); });
+
 $('b-set').onclick = openSheet;
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').classList.remove('show'); });
 
