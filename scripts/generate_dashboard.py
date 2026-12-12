@@ -25,6 +25,12 @@ def _num(v, cast=float):
 ROOM_ALIASES = {
     '2029冬大会': '2026冬大会',
 }
+# チップ枚数の入力ミスの手直し（日付とメンバー4人で指定、名前: 増減枚数）。収支も同じだけ直す
+CHIP_FIX = {
+    ('2026/12/12', ('南', '古川', '藤原', '鎌田')): {'鎌田': -1},
+}
+CHIP_UNIT = 100  # チップ1枚の金額
+
 # 部屋名を入れ忘れた大会の対局（日付とメンバー4人で指定）
 ROOM_FILL = {
     ('2026/12/12', ('古川', '林', '熊坂', '矢田')): '2026冬大会',
@@ -172,6 +178,17 @@ def parse_csv_files(score_dir):
     sessions, removed = dedupe(sessions)
     if removed:
         print(f"  重複・途中出力のセッションを {removed} 件スキップしました", file=sys.stderr)
+
+    for s in sessions:
+        fix = CHIP_FIX.get((s['date'], tuple(sorted(s['players']))))
+        if not fix or not s['games']:
+            continue
+        for name, d in fix.items():
+            if name in s['players']:
+                i = s['players'].index(name)
+                s['chips'][i] += d
+                s['games'][0]['pay'][i] += d * CHIP_UNIT  # チップは1半荘目の収支に入っている
+        print(f"  チップ手直し: {s['date']} {s['players']} {fix} → {s['chips']}", file=sys.stderr)
 
     sessions.sort(key=lambda s: (s['date'], s['src']))
     for s in sessions:
