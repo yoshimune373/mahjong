@@ -21,6 +21,12 @@ def _num(v, cast=float):
         return None
 
 
+# 部屋名の打ち間違いをまとめる（左の名前で入力された対局を、右の大会として集計する）
+ROOM_ALIASES = {
+    '2029冬大会': '2026冬大会',
+}
+
+
 def parse_csv_file(filepath):
     """1ファイルを読み、日付ごとのセッションのリストを返す"""
     with open(filepath, encoding='utf-8-sig', newline='') as f:
@@ -70,6 +76,7 @@ def parse_csv_file(filepath):
         # 全角・半角の違いは同じ名前として扱う（NFKC: ２０２６→2026、ﾀｲｶｲ→タイカイ、全角スペース→半角）
         room = next((unicodedata.normalize('NFKC', r['部屋名']).strip()
                      for r in date_rows if (r.get('部屋名') or '').strip()), '')
+        room = ROOM_ALIASES.get(room, room)
         if room:
             sess['room'] = room
         sessions.append(sess)
@@ -206,6 +213,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku
 .header{padding:14px 16px 6px;position:relative;}
 .add-btn{position:absolute;right:16px;top:14px;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:700;text-decoration:none;}
 .add-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+.upd-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.upd-btn{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--border2);color:var(--text2);font-size:12px;font-weight:700;text-decoration:none;}
+.upd-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+.upd-bar{margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--bg2);font-size:12px;color:var(--text2);display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.upd-bar button{min-height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:700;cursor:pointer;}
 .header h1{font-size:19px;font-weight:700;letter-spacing:0.02em;}
 .header .meta{font-size:12px;color:var(--text2);margin-top:3px;}
 .tabs{display:flex;gap:6px;padding:8px 16px 10px;overflow-x:auto;scrollbar-width:none;}
@@ -376,7 +388,9 @@ details.more summary{font-size:12px;color:var(--text2);cursor:pointer;padding:6p
       <h1>🀄 麻雀スコア</h1>
       <a class="add-btn" href="input/">＋ 対局入力</a>
       <div class="meta num">全__SESSION_COUNT__セッション · __DATE_RANGE__</div>
-      <div class="meta num" style="color:var(--text3);font-size:11px">更新 __UPDATED_AT__</div>
+      <div class="meta num upd-row" style="color:var(--text3);font-size:11px"><span id="upd" data-at="__UPDATED_AT__">更新 __UPDATED_AT__</span>
+        <a class="upd-btn" id="upd-run" href="https://github.com/yoshimune373/mahjong/actions/workflows/update_dashboard.yml" target="_blank" rel="noopener">⟳ 今すぐ更新</a></div>
+      <div class="upd-bar hidden" id="upd-bar" role="status"></div>
     </div>
     <div class="tabs" id="tabs">
       <button class="tab active" data-page="ranking">ランキング</button>
@@ -1267,6 +1281,38 @@ function sessionGames(si) {
   DATA[si].players.forEach(p => P[p].games.forEach(g => { if (g.si === si) out.push(Object.assign({p}, g)); }));
   return out;
 }
+
+// ---------- 更新 ----------
+// 「今すぐ更新」でGitHubの更新処理を開いたら、新しい版ができるのを待って知らせる（2分ほど）。
+// ふだんも、画面を開いている間は2分ごとに新しい版を確かめる。
+const updAt = document.getElementById('upd').dataset.at, updBar = document.getElementById('upd-bar');
+let updTimer = null, updUntil = 0;
+async function updCheck() {
+  try {
+    const t = await fetch(location.pathname + '?t=' + Date.now(), {cache: 'no-store'}).then(r => r.text());
+    const m = t.match(/id="upd" data-at="([^"]+)"/);
+    if (m && m[1] !== updAt) {
+      updBar.innerHTML = '新しいデータがあります（更新 ' + esc(m[1]) + '）<button type="button" id="upd-reload">再読み込み</button>';
+      updBar.classList.remove('hidden');
+      document.getElementById('upd-reload').onclick = () => location.reload();
+      clearInterval(updTimer); updTimer = null; return true;
+    }
+  } catch (e) {}
+  if (updUntil && Date.now() > updUntil) {
+    updUntil = 0;
+    updBar.textContent = 'まだ新しい版ができていません。GitHubの画面で「Run workflow」を押したか確かめてください。';
+  }
+  return false;
+}
+function updWatch(ms) { clearInterval(updTimer); updTimer = setInterval(() => { if (!document.hidden) updCheck(); }, ms); }
+document.getElementById('upd-run').addEventListener('click', () => {
+  updUntil = Date.now() + 6 * 60e3;
+  updBar.textContent = 'GitHubの画面で「Run workflow」を押してください（GitHubにログインしている管理者のみ）。新しい版ができたらここでお知らせします（2分ほど）。';
+  updBar.classList.remove('hidden');
+  updWatch(15e3);
+});
+updWatch(120e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && updTimer) updCheck(); });
 
 renderRanking();
 // URL末尾が #p=名前 なら、その人の個人分析を開く（自分のページをブックマーク・共有できる）
