@@ -25,6 +25,10 @@ def _num(v, cast=float):
 ROOM_ALIASES = {
     '2029冬大会': '2026冬大会',
 }
+# 部屋名を入れ忘れた大会の対局（日付とメンバー4人で指定）
+ROOM_FILL = {
+    ('2026/12/12', ('古川', '林', '熊坂', '矢田')): '2026冬大会',
+}
 
 
 def parse_csv_file(filepath):
@@ -77,6 +81,8 @@ def parse_csv_file(filepath):
         room = next((unicodedata.normalize('NFKC', r['部屋名']).strip()
                      for r in date_rows if (r.get('部屋名') or '').strip()), '')
         room = ROOM_ALIASES.get(room, room)
+        if not room:
+            room = ROOM_FILL.get((date, tuple(sorted(players))), '')
         if room:
             sess['room'] = room
         sessions.append(sess)
