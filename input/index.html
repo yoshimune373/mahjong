@@ -51,6 +51,23 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
 .camwho label{font-weight:700;color:var(--felt);font-size:14px;white-space:nowrap}
 .camwho select{flex:1;font:inherit;font-size:16px;font-weight:700;padding:8px;border-radius:10px;border:1.5px solid var(--felt);background:#fff;min-height:44px}
 .camhint{font-size:12px;color:var(--sub);margin:0 0 10px;line-height:1.5}
+.camview{position:fixed;inset:0;z-index:40;background:#000;display:none;flex-direction:column}
+.camview.show{display:flex}
+.camview video{flex:1;min-height:0;width:100%;object-fit:cover;background:#000}
+.cv-top{position:absolute;left:0;right:0;top:0;padding:12px 14px calc(12px);background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));color:#fff}
+.cv-top b{display:block;font-size:16px}
+.cv-top span{display:block;font-size:13px;line-height:1.5;margin-top:3px}
+.cv-frame{position:absolute;left:8%;right:8%;top:30%;height:34%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.25);pointer-events:none}
+.cv-frame.hit{border-color:#2bd37a}
+.cv-bar{display:flex;gap:8px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:#111}
+.cv-bar .btn{background:#222;color:#fff;border-color:#555}
+.cv-bar .btn.main{background:var(--felt);border-color:var(--felt)}
+.cv-busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:#fff;font-size:16px;font-weight:700}
+.cv-busy.show{display:flex}
+.relay-opts{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+.linkbtn{background:none;border:0;color:var(--felt);text-decoration:underline;font:inherit;font-size:14px;min-height:44px;padding:0;cursor:pointer}
+.btn.sent{background:#fff;color:var(--ok);border-color:var(--ok)}
+.btn:disabled{opacity:.6}
 .campic{width:100%;border-radius:10px;margin-bottom:10px;display:block;background:#000}
 .cell{padding:6px 4px 4px;border-right:1px solid var(--line);text-align:center}
 .cell:last-child{border-right:0}
@@ -109,7 +126,7 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
   <div class="sec chips" id="chips"></div>
   <div id="rounds"></div>
 
-  <p class="rules">ルール固定：25000点持ち・30000点返し／ウマ10-20／同点の折半なし／飛び賞10000点／テンゴ（1スコア=50P）／チップ1枚100P・20枚スタート（所持枚数で入力）。点数は100点単位で入力（「267」→26,700点）。各回戦の「写真」ボタンで、全自動卓の点数表示を撮ると4人分を読み取れます（表示部全体を正面から）。</p>
+  <p class="rules">ルール固定：25000点持ち・30000点返し／ウマ10-20／同点の折半なし／飛び賞10000点／テンゴ（1スコア=50P）／チップ1枚100P・20枚スタート（所持枚数で入力）。点数は100点単位で入力（「267」→26,700点）。各回戦の「写真」ボタンを押すとカメラが開きます。全自動卓の点数表示を枠に入れると、4人分を自動で読み取ります（読めないときは「撮影」）。</p>
 </div>
 
 <div class="foot" id="foot"><div class="w acts">
@@ -136,6 +153,19 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
     <button class="btn" id="s-prev" type="button" hidden>前回の対局に戻す</button>
     <button class="btn main" id="s-ok" type="button">決定</button>
   </div>
+  <div class="relay-opts" id="s-relay" hidden>
+    <button class="linkbtn" id="s-file" type="button">CSVファイルに保存する（予備）</button>
+    <button class="linkbtn" id="s-key" type="button">合言葉を入れ直す</button>
+  </div>
+</div></div>
+<div class="sheet" id="key-sheet"><div class="panel">
+  <h2>合言葉を入力</h2>
+  <p class="cammsg">成績をダッシュボードに送るには、仲間内で決めた合言葉が必要です。一度入れれば、このスマホでは次から聞かれません。</p>
+  <div class="f"><label for="key-in">合言葉</label><input id="key-in" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <div style="display:flex;gap:8px">
+    <button class="btn" id="key-cancel" type="button">やめる</button>
+    <button class="btn main" id="key-ok" type="button">決定</button>
+  </div>
 </div></div>
 <div class="sheet" id="cam-sheet"><div class="panel">
   <h2 id="cam-title">写真から読み取り</h2>
@@ -148,8 +178,20 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
     <button class="btn main" id="cam-ok" type="button">入力する</button>
   </div>
 </div></div>
-<input type="file" id="cam-file" accept="image/*" capture="environment" hidden>
+<div class="camview" id="cam-view" role="dialog" aria-modal="true" aria-labelledby="cv-title">
+  <video id="cv-video" playsinline muted autoplay></video>
+  <div class="cv-frame" id="cv-frame" aria-hidden="true"></div>
+  <div class="cv-top"><b id="cv-title">点数表示を写す</b><span id="cv-msg" role="status">全自動卓の点数表示（4人分の数字）が枠に入るように合わせてください。読み取れたら自動で止まります。</span></div>
+  <div class="cv-busy" id="cv-busy">読み取り中…</div>
+  <div class="cv-bar">
+    <button class="btn" id="cv-cancel" type="button">やめる</button>
+    <button class="btn" id="cv-file" type="button">写真を選ぶ</button>
+    <button class="btn main" id="cv-shot" type="button">撮影</button>
+  </div>
+</div>
+<input type="file" id="cam-file" accept="image/*" hidden>
 <div class="toast" id="toast"></div>
+<script src="../mj-config.js"></script>
 <script src="amos.js"></script>
 
 <script>
@@ -216,7 +258,7 @@ const names = () => S.players.map((p, i) => p || '未設定' + (i + 1));
 function render() {
   $('hd-date').textContent = S.date.replace(/-/g, '/');
   $('hd-room').textContent = S.room ? '部屋名：' + S.room : '通常対局';
-  renderSummary(); renderChips(); renderRounds();
+  renderSummary(); renderChips(); renderRounds(); renderSendBtn();
 }
 function renderSummary() {
   const st = S.games.map(gameState).filter(x => x.status === 'ok');
@@ -391,22 +433,76 @@ function fileName() {
   const stamp = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + '_' + p(d.getMinutes()) + '_' + p(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0') + '000';
   return '麻雀スコア_' + S.players.join('_') + '_' + stamp + '.csv';
 }
-$('b-csv').onclick = async () => {
-  if (S.players.some(p => !p)) { toast('設定でメンバーを4人選んでください'); openSheet(); return; }
-  if (new Set(S.players).size < 4) { toast('メンバーが重複しています'); openSheet(); return; }
+const RELAY = (window.MJ_RELAY || '').trim(), KEYK = 'mj-key';
+// 送ったあとに中身が変わったかを見るための目印
+const sentSig = () => JSON.stringify([S.date, S.room, S.players, S.chips, S.games.map(g => [g.pt, g.tobi, g.tie])]);
+function renderSendBtn() {
+  const b = $('b-csv');
+  if (!RELAY) { b.textContent = 'CSV出力'; return; }
+  const done = S.sent && S.sent === sentSig();
+  b.textContent = done ? '送信済み ✓' : 'ダッシュボードに送信';
+  b.classList.toggle('sent', !!done);
+}
+function csvReady() {
+  if (S.players.some(p => !p)) { toast('設定でメンバーを4人選んでください'); openSheet(); return null; }
+  if (new Set(S.players).size < 4) { toast('メンバーが重複しています'); openSheet(); return null; }
   const {text, n} = buildCsv();
-  if (!n) { toast('完成した回戦がありません'); return; }
-  if (S.chips.some(blankV)) { toast('チップの所持枚数を入力してください'); return; }
-  const name = fileName(), file = new File([text], name, {type: 'text/csv'});
+  if (!n) { toast('完成した回戦がありません'); return null; }
+  if (S.chips.some(blankV)) { toast('チップの所持枚数を入力してください'); return null; }
+  return {text, n, name: fileName()};
+}
+async function saveCsvFile() {
+  const c = csvReady(); if (!c) return;
+  const file = new File([c.text], c.name, {type: 'text/csv'});
   // スマホ：共有メニューから Google ドライブに直接保存できる
   if (navigator.canShare && navigator.canShare({files: [file]})) {
-    try { await navigator.share({files: [file], title: name}); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({files: [file], title: c.name}); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click();
+  a.href = URL.createObjectURL(file); a.download = c.name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  toast(n + '回戦分のCSVを保存しました');
-};
+  toast(c.n + '回戦分のCSVを保存しました');
+}
+// 合言葉を聞く（入力されたら文字列、やめたら null）
+function askKey() {
+  return new Promise(resolve => {
+    $('key-in').value = localStorage.getItem(KEYK) || '';
+    $('key-sheet').classList.add('show'); setTimeout(() => $('key-in').focus(), 50);
+    const done = v => { $('key-sheet').classList.remove('show'); $('key-ok').onclick = $('key-cancel').onclick = null; resolve(v); };
+    $('key-ok').onclick = () => { const v = $('key-in').value.trim(); if (!v) { $('key-in').focus(); return; } localStorage.setItem(KEYK, v); done(v); };
+    $('key-cancel').onclick = () => done(null);
+  });
+}
+$('key-in').addEventListener('keydown', e => { if (e.key === 'Enter') $('key-ok').click(); });
+let sending = false;
+async function sendCsv() {
+  if (sending) return;
+  const c = csvReady(); if (!c) return;
+  let key = localStorage.getItem(KEYK);
+  if (!key) { key = await askKey(); if (!key) return; }
+  const b = $('b-csv'); sending = true; b.disabled = true; b.textContent = '送信中…';
+  try {
+    const r = await fetch(RELAY, {method: 'POST', body: JSON.stringify({action: 'upload', key, name: c.name, csv: c.text})}).then(x => x.json());
+    if (r.ok) {
+      S.sent = sentSig(); save();
+      toast(c.n + '回戦分を送りました。2〜3分でダッシュボードに反映されます');
+    } else if (r.error === 'badkey') {
+      localStorage.removeItem(KEYK);
+      toast('合言葉が違います。入れ直してください');
+      sending = false; b.disabled = false; renderSendBtn();
+      return sendCsv();
+    } else {
+      toast('送れませんでした：' + (r.message || r.error || '不明なエラー'));
+    }
+  } catch (e) {
+    toast('送れませんでした。電波を確かめるか、設定の「CSVファイルに保存する」を使ってください');
+  }
+  sending = false; b.disabled = false; renderSendBtn();
+}
+$('b-csv').onclick = () => RELAY ? sendCsv() : saveCsvFile();
+$('s-relay').hidden = !RELAY;
+$('s-file').onclick = () => { $('sheet').classList.remove('show'); saveCsvFile(); };
+$('s-key').onclick = async () => { $('sheet').classList.remove('show'); localStorage.removeItem(KEYK); const k = await askKey(); if (k) toast('合言葉を保存しました'); };
 
 // ---------- 設定シート ----------
 function openSheet() {
@@ -450,27 +546,116 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-cam]'); if (!b) return;
   if (S.players.some(p => !p)) { toast('先に設定でメンバーを4人選んでください'); openSheet(); return; }
   camGame = Number(b.dataset.cam);
-  $('cam-file').value = ''; $('cam-file').click();
+  openCamView();
 });
+
+// アプリの中でカメラを開く（別のカメラアプリに切り替えると、戻ったときにページが読み込み直されて写真が消えることがあるため）
+let cvStream = null, cvTimer = null, cvBusy = false, cvTries = 0;
+async function openCamView() {
+  $('cv-title').textContent = (camGame + 1) + '回戦：点数表示を写す';
+  $('cv-msg').textContent = '全自動卓の点数表示（4人分の数字）が枠に入るように合わせてください。読み取れたら自動で止まります。';
+  $('cv-frame').classList.remove('hit');
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { pickFile('このブラウザではアプリ内カメラが使えません。写真を撮るか選んでください'); return; }
+  camMode = 'live'; $('cam-retry').textContent = '撮り直す';
+  $('cam-view').classList.add('show');
+  try {
+    cvStream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}});
+  } catch (err) {
+    closeCamView();
+    // ここは画面タップの直後ではないので、写真選びは下のボタンから開いてもらう（iPhone は自動では開けない）
+    showPickPrompt(err && err.name === 'NotAllowedError' ? 'カメラの使用が許可されていません。下の「写真を撮る・選ぶ」から撮影してください。ブラウザの設定でカメラを許可すると、次からアプリの中で撮れます。' : 'カメラを開けませんでした。下の「写真を撮る・選ぶ」から撮影してください。');
+    return;
+  }
+  const v = $('cv-video'); v.srcObject = cvStream;
+  try { await v.play(); } catch (e) {}
+  cvTries = 0; scanLoop();
+  $('cv-shot').focus();
+}
+function closeCamView() {
+  clearTimeout(cvTimer); cvTimer = null;
+  if (cvStream) { cvStream.getTracks().forEach(t => t.stop()); cvStream = null; }
+  $('cv-video').srcObject = null;
+  $('cam-view').classList.remove('show'); $('cv-busy').classList.remove('show');
+}
+function grabFrame() {
+  const v = $('cv-video'); if (!v.videoWidth) return null;
+  const k = Math.min(1, 1600 / v.videoWidth), c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  return c;
+}
+// 映像を少しずつ読み、4人分が読めて合計も合ったら自動で止める
+function scanLoop() {
+  clearTimeout(cvTimer);
+  cvTimer = setTimeout(() => {
+    if (!cvStream || cvBusy || document.hidden) { scanLoop(); return; }
+    const c = grabFrame(); if (!c) { scanLoop(); return; }
+    let r = null; try { r = window.readAmos(c, {quick: true}); } catch (e) {}
+    cvTries++;
+    if (r && r.ok && r.sumOk) { $('cv-frame').classList.add('hit'); closeCamView(); showResult(c, r); return; }
+    $('cv-msg').textContent = r && r.ok ? '数字は見つかりました。合計が合わないので、もう少し正面から・近づけてください。読めないときは「撮影」を押してください。'
+      : cvTries > 12 ? 'まだ見つかりません。点数表示を枠いっぱいに、正面から写してください。うまくいかないときは「撮影」を押してください。'
+      : '点数表示を探しています…（4人分の数字が枠に入るように）';
+    scanLoop();
+  }, 450);
+}
+$('cv-shot').onclick = () => {
+  const c = grabFrame(); if (!c) { toast('カメラの準備中です'); return; }
+  closeCamView(); readStill(c);
+};
+$('cv-cancel').onclick = closeCamView;
+$('cv-file').onclick = () => { closeCamView(); pickFile(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('cam-view').classList.contains('show')) closeCamView(); });
+function pickFile(msg) { if (msg) toast(msg); camMode = 'file'; $('cam-file').value = ''; $('cam-file').click(); }
+let camMode = 'live'; // 撮り直すときに、アプリ内カメラ（live）と写真選び（file）のどちらを開くか
+function showPickPrompt(msg) {
+  camMode = 'file';
+  $('cam-title').textContent = (camGame + 1) + '回戦：写真から読み取り';
+  $('cam-msg').className = 'cammsg warn'; $('cam-msg').textContent = msg;
+  const c = $('cam-pic'); c.width = 0; c.height = 0;
+  $('cam-rows').innerHTML = ''; $('cam-ok').disabled = true;
+  $('cam-retry').textContent = '写真を撮る・選ぶ';
+  $('cam-sheet').classList.add('show'); $('cam-retry').focus();
+}
+
+// 1枚の写真を読む。先に確認画面を「読み取り中」で開くので、何も起きないように見えることはない
+async function readStill(src) {
+  camRead = null;
+  $('cam-title').textContent = (camGame + 1) + '回戦：写真から読み取り';
+  $('cam-msg').className = 'cammsg'; $('cam-msg').textContent = '読み取り中…';
+  $('cam-rows').innerHTML = ''; $('cam-ok').disabled = true;
+  const c = $('cam-pic'); c.width = 0; c.height = 0;
+  $('cam-sheet').classList.add('show');
+  await new Promise(r => setTimeout(r, 40));
+  let res;
+  try { res = window.readAmos(src); } catch (e) { res = {ok: false, reason: '読み取りでエラーが起きました。もう一度撮るか、点数を直接入力してください'}; }
+  showResult(src, res);
+}
+function showResult(src, res) { drawCamPic(src, res); camRead = res; openCamSheet(res); }
+async function loadImage(f) {
+  // 写真ファイルを画像にする（向きの情報も反映）。だめなら <img> で読み直す
+  if (window.createImageBitmap) { try { return await createImageBitmap(f, {imageOrientation: 'from-image'}); } catch (e) {} }
+  const url = URL.createObjectURL(f), img = new Image();
+  try { img.src = url; await img.decode(); return img; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
 $('cam-file').addEventListener('change', async () => {
   const f = $('cam-file').files[0]; if (!f) return;
-  toast('読み取り中…');
-  const url = URL.createObjectURL(f), img = new Image();
-  try { img.src = url; await img.decode(); } catch (e) { toast('写真を開けませんでした'); URL.revokeObjectURL(url); return; }
-  await new Promise(r => setTimeout(r, 30)); // 「読み取り中」を先に表示する
-  let res;
-  try { res = window.readAmos(img); } catch (e) { res = {ok: false, reason: '読み取りでエラーが起きました'}; }
-  drawCamPic(img, res);
-  URL.revokeObjectURL(url);
-  camRead = res;
-  openCamSheet(res);
+  $('cam-title').textContent = (camGame + 1) + '回戦：写真から読み取り';
+  $('cam-msg').className = 'cammsg'; $('cam-msg').textContent = '写真を開いています…';
+  $('cam-rows').innerHTML = ''; $('cam-ok').disabled = true; $('cam-sheet').classList.add('show');
+  let img;
+  try { img = await loadImage(f); } catch (e) {
+    $('cam-msg').className = 'cammsg warn'; $('cam-msg').textContent = 'この写真を開けませんでした。別の写真を選ぶか、撮り直してください。'; return;
+  }
+  readStill(img);
 });
 function drawCamPic(img, res) {
-  const c = $('cam-pic'), w = 640, h = Math.round(img.naturalHeight * w / img.naturalWidth);
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const c = $('cam-pic'), w = 640, h = Math.round(ih * w / iw);
   c.width = w; c.height = h;
   const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
   if (!res.ok) return;
-  const k = w / img.naturalWidth;
+  const k = w / iw;
   x.lineWidth = 3; x.strokeStyle = '#2bd37a';
   POS.forEach(([key]) => { const b = res[key].box; x.strokeRect(b.x * k - 4, b.y * k - 4, b.w * k + 8, b.h * k + 8); });
 }
@@ -537,7 +722,10 @@ $('cam-ok').onclick = () => {
   toast((camGame + 1) + '回戦に入力しました');
 };
 $('cam-cancel').onclick = () => $('cam-sheet').classList.remove('show');
-$('cam-retry').onclick = () => { $('cam-sheet').classList.remove('show'); $('cam-file').value = ''; $('cam-file').click(); };
+$('cam-retry').onclick = () => {
+  $('cam-sheet').classList.remove('show');
+  if (camMode === 'file') { $('cam-file').value = ''; $('cam-file').click(); } else openCamView();
+};
 $('cam-sheet').addEventListener('click', e => { if (e.target.id === 'cam-sheet') $('cam-sheet').classList.remove('show'); });
 
 $('b-set').onclick = openSheet;

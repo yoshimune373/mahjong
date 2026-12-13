@@ -524,6 +524,7 @@ details.more summary{font-size:12px;color:var(--text2);cursor:pointer;padding:6p
   <div id="d-rounds"></div>
   <p class="dnote">点数・スコアはアップロードされたCSVのとおりです。スコアの±は1回戦ごとの順位点込み。チップは収支にだけ入っています。</p>
 </div></div>
+<script src="mj-config.js"></script>
 <script>
 const DATA = __DATA__;
 
@@ -1323,16 +1324,31 @@ async function updCheck() {
   } catch (e) {}
   if (updUntil && Date.now() > updUntil) {
     updUntil = 0;
-    updBar.textContent = 'まだ新しい版ができていません。GitHubの画面で「Run workflow」を押したか確かめてください。';
+    updBar.textContent = RELAY ? 'まだ新しい版ができていません。少し待ってから、もう一度「今すぐ更新」を押してください。' : 'まだ新しい版ができていません。GitHubの画面で「Run workflow」を押したか確かめてください。';
   }
   return false;
 }
 function updWatch(ms) { clearInterval(updTimer); updTimer = setInterval(() => { if (!document.hidden) updCheck(); }, ms); }
-document.getElementById('upd-run').addEventListener('click', () => {
-  updUntil = Date.now() + 6 * 60e3;
-  updBar.textContent = 'GitHubの画面で「Run workflow」を押してください（GitHubにログインしている管理者のみ）。新しい版ができたらここでお知らせします（2分ほど）。';
+const RELAY = (window.MJ_RELAY || '').trim();
+let updSending = false;
+document.getElementById('upd-run').addEventListener('click', async e => {
   updBar.classList.remove('hidden');
-  updWatch(15e3);
+  if (!RELAY) { // 中継が無いときは GitHub の画面を開く（管理者のみ実行できる）
+    updUntil = Date.now() + 6 * 60e3;
+    updBar.textContent = 'GitHubの画面で「Run workflow」を押してください（GitHubにログインしている管理者のみ）。新しい版ができたらここでお知らせします（2分ほど）。';
+    updWatch(15e3); return;
+  }
+  e.preventDefault();
+  if (updSending) return;
+  updSending = true; updBar.textContent = '更新をお願いしています…';
+  try {
+    const r = await fetch(RELAY, {method: 'POST', body: JSON.stringify({action: 'update'})}).then(x => x.json());
+    updBar.textContent = r.ok ? (r.message || '更新を始めました') + '。新しい版ができたらここでお知らせします。' : '更新を始められませんでした：' + (r.message || r.error || '');
+    if (r.ok) { updUntil = Date.now() + 6 * 60e3; updWatch(15e3); }
+  } catch (err) {
+    updBar.textContent = '更新を始められませんでした。電波を確かめて、もう一度押してください。';
+  }
+  updSending = false;
 });
 updWatch(120e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && updTimer) updCheck(); });

@@ -256,7 +256,8 @@
   }
 
   // 写真（img / canvas）を読む。戻り値の点数は100点単位
-  function readAmos(img) {
+  function readAmos(img, opts) {
+    const quick = !!(opts && opts.quick); // カメラ映像を連続で読むときは、回して探し直す処理を省いて速くする
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
     const W = Math.min(1000, iw), sc = W / iw, H = Math.round(ih * sc);
     let cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -270,7 +271,7 @@
     };
     let lay = detect(cv, W, H);
     // 大きく傾いていて見つからないときは、少し回して探し直す
-    for (const deg of [5, -5, 10, -10]) {
+    for (const deg of quick ? [] : [5, -5, 10, -10]) {
       if (lay) break;
       const rc = rotated(cv, deg * Math.PI / 180, W / 2, H / 2), l2 = detect(rc, W, H);
       if (l2) { lay = l2; cv = rc; }
