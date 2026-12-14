@@ -131,8 +131,25 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku
 /* 1日分の明細（入力アプリと同じ見た目） */
 .dsheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;}
 .dsheet.show{display:flex;}
+#dsheet{z-index:60;}
 .dpanel{background:#fbf8ef;color:#1b1d1a;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;}
 @media (min-width:600px){.dsheet{align-items:center;}.dpanel{border-radius:16px;}}
+.tp-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:rgba(255,255,255,.12);}
+.tp-sum div{background:#0a4734;color:#fff;text-align:center;padding:8px 4px;}
+.tp-sum .k{display:block;font-size:11px;opacity:.8;margin-bottom:2px}.tp-sum .v{font-size:18px;font-weight:700}
+.tp-sum .plus{color:#9fd3ff}.tp-sum .minus{color:#ffb3a6}
+.tp-sec{padding:12px 12px 4px;font-size:13px;font-weight:700;color:#4a4f47}
+.tp-tbl{margin:0 12px 10px;border:1px solid #e2dccb;border-radius:12px;background:#fff;padding:10px 12px;cursor:pointer;}
+.tp-tbl:focus-visible{outline:3px solid #0e5a43;outline-offset:2px}
+.tp-tbl .hd{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#5d6259}
+.tp-tbl .hd b{color:#1b1d1a}.tp-tbl .mates{font-size:12px;color:#6b7066;margin:3px 0 6px}
+.tp-tbl .ln{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tp-tbl .pay{margin-left:auto;font-weight:700;font-size:16px}
+.tp-tbl .pay.plus{color:#1d6fb8}.tp-tbl .pay.minus{color:#c0392b}
+.tp-g{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;border-radius:6px;font-size:12px;font-weight:700;background:#eee9da;color:#4a4f47}
+.tp-g.r1{background:#d8ecff;color:#1d5f9e}.tp-g.r4{background:#fde0dc;color:#a8352a}
+.tp-foot{display:flex;justify-content:center;padding:6px 12px 16px}
+.tp-foot button{background:none;border:0;color:#0e5a43;text-decoration:underline;font:inherit;font-size:14px;min-height:44px;cursor:pointer}
 .dtop{position:sticky;top:0;z-index:2;background:#0e5a43;color:#fff;display:flex;align-items:center;gap:10px;padding:10px 12px;}
 .dtop .t{flex:1;min-width:0}.dtop .d{font-size:17px;font-weight:700}.dtop .r{font-size:12px;opacity:.85}
 .dtop button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:10px;min-height:40px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer}
@@ -210,7 +227,7 @@ details.more summary{font-size:12px;color:var(--text2);cursor:pointer;padding:6p
       <h1>🀄 麻雀スコア</h1>
       <a class="add-btn" href="input/">＋ 対局入力</a>
       <div class="meta num">全89セッション · 2025/03/13 〜 2026/12/12</div>
-      <div class="meta num upd-row" style="color:var(--text3);font-size:11px"><span id="upd" data-at="2026/12/14 09:40">更新 2026/12/14 09:40</span>
+      <div class="meta num upd-row" style="color:var(--text3);font-size:11px"><span id="upd" data-at="2026/12/14 09:46">更新 2026/12/14 09:46</span>
         <a class="upd-btn" id="upd-run" href="https://github.com/yoshimune373/mahjong/actions/workflows/update_dashboard.yml" target="_blank" rel="noopener">⟳ 今すぐ更新</a></div>
       <div class="upd-bar hidden" id="upd-bar" role="status"></div>
     </div>
@@ -311,7 +328,7 @@ details.more summary{font-size:12px;color:var(--text2);cursor:pointer;padding:6p
 
     <div id="page-taikai" class="page">
       <div class="section" id="taikai-pick-wrap"><div class="period" id="taikai-pick"></div></div>
-      <div class="section"><div class="section-title"><span id="taikai-title"></span><span class="hint">収支（チップ込み）順</span></div><div class="list" id="taikai-list"></div>
+      <div class="section"><div class="section-title"><span id="taikai-title"></span><span class="hint">収支（チップ込み）順 · 名前タップで大会成績</span></div><div class="list" id="taikai-list"></div>
         <p class="note">アプリで部屋名を入れた対局を大会として集計しています。通常のランキングにも含まれます。</p></div>
       <div class="section"><div class="section-title">卓ごとの結果</div><div class="list" id="taikai-tables"></div></div>
     </div>
@@ -322,6 +339,13 @@ details.more summary{font-size:12px;color:var(--text2);cursor:pointer;padding:6p
   <div class="dgrid dsum" id="d-sum"></div>
   <div id="d-rounds"></div>
   <p class="dnote">点数・スコアはアップロードされたCSVのとおりです。スコアの±は1回戦ごとの順位点込み。チップは収支にだけ入っています。</p>
+</div></div>
+<div class="dsheet" id="tsheet" role="dialog" aria-modal="true" aria-labelledby="t-name"><div class="dpanel">
+  <div class="dtop"><div class="t"><div class="d" id="t-name"></div><div class="r" id="t-room"></div></div><button type="button" id="t-close">閉じる</button></div>
+  <div class="tp-sum" id="t-sum"></div>
+  <div class="tp-sec">卓ごとの成績（タップで明細）</div>
+  <div id="t-tables"></div>
+  <div class="tp-foot"><button type="button" id="t-all">全期間の個人分析を見る ›</button></div>
 </div></div>
 <script src="mj-config.js"></script>
 <script>
@@ -446,13 +470,21 @@ document.getElementById('tabs').addEventListener('click', e => {
 });
 // どのタブでも、名前・アイコン（data-player）をタップすると個人分析へ
 document.addEventListener('click', e => {
+  const tp = e.target.closest('[data-tplayer]');
+  if (tp) { openTPlayer(tp.dataset.tplayer); return; }
+  const tt = e.target.closest('.tp-tbl[data-si]');
+  if (tt) { openDay(Number(tt.dataset.si)); return; }
   const el = e.target.closest('[data-player]');
-  if (el) { closeDay(); openPlayer(el.dataset.player); return; }
+  if (el) { closeDay(); closeT(); openPlayer(el.dataset.player); return; }
   const card = e.target.closest('.history-card[data-si]');
   if (card) openDay(Number(card.dataset.si));
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeDay();
+  if (e.key === 'Escape') { if (document.getElementById('dsheet').classList.contains('show')) closeDay(); else closeT(); }
+  const tt = e.target.closest && e.target.closest('.tp-tbl[data-si]');
+  if (tt && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDay(Number(tt.dataset.si)); return; }
+  const tp = e.target.closest && e.target.closest('.row[data-tplayer]');
+  if (tp && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTPlayer(tp.dataset.tplayer); return; }
   const card = e.target.closest && e.target.closest('.history-card[data-si]');
   if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDay(Number(card.dataset.si)); }
 });
@@ -1063,7 +1095,7 @@ const TAIKAI = (() => {
     .sort((a, b) => a.last < b.last ? 1 : a.last > b.last ? -1 : 0);
 })();
 if (TAIKAI.length) document.querySelector('.tab[data-page="taikai"]').classList.remove('hidden');
-let taikaiSel = 0;
+let taikaiSel = 0, taikaiRows = [];
 
 function renderTaikai() {
   const pick = document.getElementById('taikai-pick');
@@ -1080,8 +1112,9 @@ function renderTaikai() {
   t.sis.forEach(si => sessionGames(si).forEach(g => (by[g.p] || (by[g.p] = [])).push(g)));
   const rows = Object.keys(by).map(p => Object.assign({p, tables: new Set(by[p].map(g => g.si)).size}, summarize(by[p])))
     .sort((a, b) => b.pay - a.pay || a.avg - b.avg);
+  taikaiRows = rows;
   document.getElementById('taikai-list').innerHTML = rows.map((r, i) =>
-    '<div class="row click" data-player="' + esc(r.p) + '">' + rankNum(i) + avatar(r.p) +
+    '<div class="row click" data-tplayer="' + esc(r.p) + '" role="button" tabindex="0" aria-label="' + esc(r.p) + 'の大会成績">' + rankNum(i) + avatar(r.p) +
     '<div class="info"><div class="name">' + esc(r.p) + '</div><div class="sub num">' + r.tables + '卓 · ' + r.n + '半荘 · 平均' + r.avg.toFixed(2) + '着 · トップ' + r.rk[1] + '回</div></div>' +
     '<div class="right"><div class="amount num ' + cls(r.pay) + '">' + yen(r.pay) + '<small>円</small></div>' + chipPill(r.chip) + '</div></div>'
   ).join('');
@@ -1092,12 +1125,55 @@ function renderTaikai() {
     return '<div class="history-card" data-si="' + si + '" role="button" tabindex="0" aria-label="' + s.date + 'の明細を見る"><div class="history-header"><span class="d num">' + s.date + '</span><span class="g">' + s.games.length + '半荘 <span class="more">明細 ›</span></span></div><div class="history-body">' +
       order.map((i, j) => {
         const p = s.players[i];
-        return '<div class="history-row"><span class="plink" data-player="' + esc(p) + '" style="color:' + col(p) + ';font-weight:700">' + (j + 1) + '. ' + esc(p) + '</span>' +
+        return '<div class="history-row"><span class="plink" data-tplayer="' + esc(p) + '" style="color:' + col(p) + ';font-weight:700">' + (j + 1) + '. ' + esc(p) + '</span>' +
           '<span class="s num">スコア ' + sgn(s.sc[i]) + ' · チップ ' + sgn(s.chips[i]) + '</span>' +
           '<span class="num ' + cls(s.pay[i]) + '" style="font-weight:700;text-align:right;min-width:72px">' + yen(s.pay[i]) + '円</span></div>';
       }).join('') + '</div></div>';
   }).join('');
 }
+// 大会の中だけの個人成績
+let tOpener = null, tPlayer = '';
+function openTPlayer(p) {
+  const t = TAIKAI[taikaiSel]; if (!t) return;
+  const sis = t.sis.filter(si => DATA[si].players.includes(p));
+  const games = P[p].games.filter(g => sis.includes(g.si));
+  const r = summarize(games);
+  const place = taikaiRows.findIndex(x => x.p === p) + 1;
+  const pm = v => v > 0 ? 'plus' : v < 0 ? 'minus' : '';
+  tPlayer = p;
+  document.getElementById('t-name').textContent = p + ' の大会成績';
+  document.getElementById('t-room').textContent = t.room + (place ? ' · ' + place + '位／' + taikaiRows.length + '人' : '');
+  const cell = (k, v, c) => '<div><span class="k">' + k + '</span><span class="v num ' + (c || '') + '">' + v + '</span></div>';
+  document.getElementById('t-sum').innerHTML =
+    cell('収支', yen(r.pay) + '<small style="font-size:11px">円</small>', pm(r.pay)) + cell('スコア', sgn(r.sc), pm(r.sc)) + cell('チップ', sgn(r.chip) + '枚', pm(r.chip)) +
+    cell('卓・半荘', sis.length + '卓 ' + r.n + '半荘') + cell('平均着順', r.n ? r.avg.toFixed(2) : '—') +
+    cell('着順', [1, 2, 3, 4].map(k => r.rk[k] || 0).join('-')) ;
+  document.getElementById('t-tables').innerHTML = sis.map((si, k) => {
+    const s = DATA[si], i = s.players.indexOf(p);
+    const place = 1 + s.pay.filter(v => v > s.pay[i]).length;
+    const gs = games.filter(g => g.si === si).sort((a, b) => a.gi - b.gi);
+    return '<div class="tp-tbl" data-si="' + si + '" role="button" tabindex="0" aria-label="' + (k + 1) + '卓目の明細を見る">' +
+      '<div class="hd"><span><b>' + (k + 1) + '卓目</b> · ' + s.date + '</span><span>卓内 <b>' + place + '位</b> · 明細 ›</span></div>' +
+      '<div class="mates">同卓：' + s.players.filter(q => q !== p).map(esc).join('・') + '</div>' +
+      '<div class="ln">' + gs.map(g => '<span class="tp-g r' + g.rank + '" title="' + (g.gi + 1) + '回戦">' + g.rank + '着</span>').join('') +
+      '<span class="num" style="font-size:12px;color:#5d6259">スコア ' + sgn(s.sc[i]) + ' · チップ ' + sgn(s.chips[i]) + '</span>' +
+      '<span class="pay num ' + pm(s.pay[i]) + '">' + yen(s.pay[i]) + '円</span></div></div>';
+  }).join('');
+  tOpener = document.activeElement;
+  document.getElementById('tsheet').classList.add('show');
+  document.querySelector('#tsheet .dpanel').scrollTop = 0;
+  document.getElementById('t-close').focus();
+}
+function closeT() {
+  const sh = document.getElementById('tsheet');
+  if (!sh.classList.contains('show')) return;
+  sh.classList.remove('show');
+  if (tOpener && tOpener.focus) tOpener.focus();
+}
+document.getElementById('t-close').onclick = closeT;
+document.getElementById('tsheet').addEventListener('click', e => { if (e.target.id === 'tsheet') closeT(); });
+document.getElementById('t-all').onclick = () => { const p = tPlayer; closeT(); openPlayer(p); };
+
 // セッション1つ分の半荘明細（プレイヤー名付き）
 function sessionGames(si) {
   const out = [];
