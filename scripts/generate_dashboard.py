@@ -271,6 +271,25 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku
 .amount{font-size:16px;font-weight:700;}
 .amount small{font-size:11px;font-weight:600;margin-left:1px;}
 .chip-pill{display:inline-block;margin-top:3px;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--bg2);}
+.row.weakest{position:relative;overflow:hidden;margin-top:6px;padding:14px 12px 12px;border:2px solid transparent;border-radius:14px;color:#fff;
+  background:linear-gradient(135deg,#2b1145,#55206a 50%,#1e0e31) padding-box,linear-gradient(120deg,#f7d774,#e0533a,#9b4dca,#f7d774) border-box;
+  box-shadow:0 6px 20px rgba(110,30,150,.35);}
+.row.weakest:hover{background:linear-gradient(135deg,#341552,#622679 50%,#25113b) padding-box,linear-gradient(120deg,#f7d774,#e0533a,#9b4dca,#f7d774) border-box;}
+.row.weakest::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,236,170,.22),transparent);animation:wkShine 3.6s ease-in-out infinite;}
+@keyframes wkShine{0%{left:-60%}55%,100%{left:130%}}
+@media (prefers-reduced-motion:reduce){.row.weakest::after{animation:none;display:none}}
+.row.weakest .rank-num{color:#f7d774;font-size:18px;}
+.row.weakest .wk-av{position:relative;flex-shrink:0;}
+.row.weakest .wk-av .avatar{width:44px;height:44px;font-size:18px;background:#f7d774 !important;color:#3a1650 !important;box-shadow:0 0 0 2px #f7d774,0 0 12px rgba(247,215,116,.6);}
+.row.weakest .wk-av::before{content:"👑";position:absolute;top:-15px;left:50%;transform:translateX(-50%) rotate(-12deg);font-size:18px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));}
+.wk-title{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.12em;color:#3a1650;background:linear-gradient(90deg,#f7d774,#ffe9a8,#f7d774);padding:2px 8px;border-radius:999px;margin-bottom:3px;}
+.row.weakest .name{font-size:17px;color:#fff;}
+.row.weakest .sub{color:rgba(255,255,255,.75);}
+.row.weakest .wk-quip{color:#ffd9a0;font-weight:600;}
+.row.weakest .amount.neg{color:#ff9f86;}
+.row.weakest .chip-pill{background:rgba(255,255,255,.14);color:#fff;}
+.badge2.wk-badge{background:linear-gradient(90deg,#55206a,#9b4dca);color:#ffe9a8;}
 .chart-wrap{position:relative;width:100%;height:260px;}
 .page{display:none;}.page.show{display:block;}
 .hidden{display:none !important;}
@@ -734,6 +753,15 @@ const nameLink = p => '<span class="plink" data-player="' + esc(p) + '">' + esc(
 function renderRanking() {
   document.getElementById('ranking-list').innerHTML = players.map((p, i) => {
     const a = ALL[p];
+    if (players.length > 1 && i === players.length - 1) {
+      // 最下位は「最弱王」として豪華なカードで讃える
+      const gap = ALL[players[i - 1]].pay - a.pay;
+      return '<div class="row click weakest" data-player="' + esc(p) + '"><div class="rank-num num">' + (i + 1) + '</div><div class="wk-av">' + avatar(p) + '</div>' +
+        '<div class="info"><div class="wk-title">最弱王</div><div class="name">' + esc(p) + '</div>' +
+        '<div class="sub wk-quip">卓のスポンサー様 · ブービーまで' +Math.abs(gap).toLocaleString() + '円</div>' +
+        '<div class="sub num">' + a.sessions + '回 · ' + a.n + '半荘 · 平均' + a.avg.toFixed(2) + '着</div></div>' +
+        '<div class="right"><div class="amount num ' + cls(a.pay) + '">' + yen(a.pay) + '<small>円</small></div>' + chipPill(a.chip) + '</div></div>';
+    }
     return '<div class="row click" data-player="' + esc(p) + '">' + rankNum(i) + avatar(p) +
       '<div class="info"><div class="name">' + esc(p) + '</div><div class="sub num">' + a.sessions + '回 · ' + a.n + '半荘 · 平均' + a.avg.toFixed(2) + '着</div></div>' +
       '<div class="right"><div class="amount num ' + cls(a.pay) + '">' + yen(a.pay) + '<small>円</small></div>' + chipPill(a.chip) + '</div></div>';
@@ -865,7 +893,7 @@ function renderPlayer() {
   const first = P[p].games[0].date, last = P[p].games[P[p].games.length - 1].date;
   document.getElementById('pp-hero').innerHTML = '<div class="avatar" style="background:' + col(p) + '22;color:' + col(p) + '">' + esc(p[0]) + '</div>' +
     '<div><h2>' + esc(p) + '</h2><div class="hsub num">総合 ' + rankPos + '位 / ' + players.length + '人 · ' + first + ' 〜 ' + last + '</div>' +
-    '<div class="badges">' + (cond ? '<span class="badge2">' + cond + '</span>' : '') + '<span class="badge2">' + style[0] + '</span></div></div>';
+    '<div class="badges">' + (players.length > 1 && rankPos === players.length ? '<span class="badge2 wk-badge">👑 最弱王</span>' : '') + (cond ?'<span class="badge2">' + cond + '</span>' : '') + '<span class="badge2">' + style[0] + '</span></div></div>';
 
   // 期間
   document.getElementById('pp-period').innerHTML = opts.map((o, i) =>

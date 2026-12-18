@@ -59,6 +59,17 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
 .cv-top span{display:block;font-size:13px;line-height:1.5;margin-top:3px}
 .cv-frame{position:absolute;left:8%;right:8%;top:30%;height:34%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.25);pointer-events:none}
 .cv-frame.hit{border-color:#2bd37a}
+.cv-stage{position:relative;flex:1;min-height:0;display:flex}
+/* スマホを横向きにしたとき：ボタンを右に縦並び、枠は映像の真ん中に同じ形のまま */
+@media (orientation:landscape){
+  .camview{flex-direction:row}
+  .cv-frame{left:50%;right:auto;top:52%;height:70%;width:auto;aspect-ratio:5/4;transform:translate(-50%,-50%)}
+  .cv-top{padding:8px 14px 8px calc(14px + env(safe-area-inset-left))}
+  .cv-top b{font-size:14px}.cv-top span{font-size:12px;margin-top:1px}
+  .cv-bar{flex-direction:column;justify-content:center;width:132px;padding:10px calc(10px + env(safe-area-inset-right)) 10px 10px}
+  .cv-bar .btn{flex:0 0 auto}
+  .cv-bar .btn.main{order:-1;min-height:64px}
+}
 .cv-bar{display:flex;gap:8px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:#111}
 .cv-bar .btn{background:#222;color:#fff;border-color:#555}
 .cv-bar .btn.main{background:var(--felt);border-color:var(--felt)}
@@ -179,9 +190,11 @@ header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius
   </div>
 </div></div>
 <div class="camview" id="cam-view" role="dialog" aria-modal="true" aria-labelledby="cv-title">
+  <div class="cv-stage">
   <video id="cv-video" playsinline muted autoplay></video>
   <div class="cv-frame" id="cv-frame" aria-hidden="true"></div>
   <div class="cv-top"><b id="cv-title">点数表示を写す</b><span id="cv-msg" role="status">全自動卓の点数表示（4人分の数字）が枠に入るように合わせてください。読み取れたら自動で止まります。</span></div>
+  </div>
   <div class="cv-busy" id="cv-busy">読み取り中…</div>
   <div class="cv-bar">
     <button class="btn" id="cv-cancel" type="button">やめる</button>
